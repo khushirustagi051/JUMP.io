@@ -9,6 +9,17 @@ JUMP is a pixel-art 3D runner for Android, built with Flutter and Flame and back
 ## Documents
 
 - [Software Requirements Specification](docs/SRS.md)
+- [Work split and prompts](docs/WORK_SPLIT.md)
+- [Level file format](docs/LEVEL_FORMAT.md)
+
+## Run
+
+```
+flutter pub get
+flutter run                              # the app
+flutter run -t lib/game/dev_main.dart    # the game alone (after Milestone 1)
+flutter test                             # includes the level checker
+```
 
 ## Tech stack
 
