@@ -1,10 +1,9 @@
-// Renders preview screenshots of JUMP into docs/screenshots/.
+﻿// Renders preview screenshots of JUMP into docs/screenshots/.
 //
 //   flutter test test/screenshots --dart-define=SCREENSHOTS=true
 //
-// The gameplay frames use the real pixel renderer and level files. The menu
-// screens are design mock-ups for the app shell (Person B builds the real ones).
-import 'dart:convert';
+// The worlds use the real side-view pixel renderer. HUD, overlays and menus
+// are design mock-ups for the app shell (Person B builds the real ones).
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -12,74 +11,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jump/content/death_messages.dart';
 import 'package:jump/content/tile_info.dart';
 import 'package:jump/contracts/game_contract.dart';
-import 'package:jump/game/level/level_data.dart';
-import 'package:jump/game/render/pixel_renderer.dart';
-import 'package:jump/game/tiles/tile.dart';
-import 'package:jump/game/world/track.dart';
+import 'package:jump/game/side/biome.dart';
+import 'package:jump/game/side/scene.dart';
+import 'package:jump/game/side/side_renderer.dart';
 
 const _enabled = bool.fromEnvironment('SCREENSHOTS');
 const _outDir = 'docs/screenshots';
 
-// UI palette.
-const _bg = Color(0xFF1A1C2C);
-const _panel = Color(0xFF262B44);
-const _line = Color(0xFF566C86);
-const _accent = Color(0xFFFFCD75);
-const _danger = Color(0xFFB13E53);
-const _good = Color(0xFFA7F070);
-const _white = Color(0xFFF4F4F4);
-const _grey = Color(0xFF94B0C2);
-
-class _Body implements Body {
-  _Body(this.x, this.y, this.z);
-  @override
-  final double x, y, z;
-  @override
-  bool get sliding => false;
-  @override
-  bool get airborne => y.abs() > 0.01;
-}
-
-class _Scene implements RenderScene {
-  _Scene(this.level, this.levelIndex, this.player,
-      {this.time = 0.3, this.ghost, this.ghostAlpha = 0.45, this.bannerText})
-      : track = Track(level);
-
-  @override
-  final LevelData level;
-  @override
-  final int levelIndex;
-  @override
-  final Body player;
-  @override
-  final double time;
-  @override
-  final Body? ghost;
-  @override
-  final double ghostAlpha;
-  @override
-  String? get bigText => null;
-  @override
-  final String? bannerText;
-  final Track track;
-
-  @override
-  List<Tile> rowTiles(int row) => track.row(row);
-  @override
-  bool invisibleKnown(Tile tile) => true;
-  @override
-  double get cameraDip => 0;
-
-  Tile tile(int row, int lane) => track.row(row)[lane];
-}
+const _ink = Color(0xFF0B0910);
+const _white = Color(0xFFF4F0EA);
+const _dim = Color(0xFFA89CC0);
+const _gold = Color(0xFFFFD27A);
+const _blood = Color(0xFFE0303E);
+const _violet = Color(0xFF8A6AF0);
 
 class _WorldPainter extends CustomPainter {
   _WorldPainter(this.scene);
-  final _Scene scene;
-  final PixelRenderer renderer = PixelRenderer();
+  final SideScene scene;
+  final SideRenderer renderer = SideRenderer();
 
   @override
   void paint(Canvas canvas, Size size) => renderer.render(canvas, size, scene);
@@ -88,9 +39,9 @@ class _WorldPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-Widget _world(_Scene scene) => CustomPaint(painter: _WorldPainter(scene), size: Size.infinite);
+Widget _world(SideScene s) => CustomPaint(painter: _WorldPainter(s), size: Size.infinite);
 
-Text _t(String s, double size, {Color color = _white, TextAlign align = TextAlign.left, double height = 1.4}) => Text(
+Text _t(String s, double size, {Color color = _white, TextAlign align = TextAlign.left, double height = 1.45}) => Text(
       s,
       textAlign: align,
       style: TextStyle(
@@ -98,122 +49,96 @@ Text _t(String s, double size, {Color color = _white, TextAlign align = TextAlig
         fontSize: size,
         color: color,
         height: height,
-        shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(2, 2))],
+        shadows: const [Shadow(color: _ink, offset: Offset(2, 2))],
       ),
     );
 
-Widget _panelBox({required Widget child, Color border = _white, Color fill = _panel, EdgeInsets? pad}) => Container(
-      padding: pad ?? const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: fill,
-        border: Border.all(color: border, width: 3),
-        boxShadow: const [BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5))],
-      ),
-      child: child,
-    );
+/// 7x7 pixel skull icon.
+class _Skull extends CustomPainter {
+  const _Skull();
+  static const rows = ['.xxxxx.', 'xxxxxxx', 'x..x..x', 'x..x..x', 'xxx.xxx', '.xxxxx.', '.x.x.x.'];
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 7;
+    final p = Paint()..color = _white;
+    final s = Paint()..color = _ink;
+    for (var j = 0; j < 7; j++) {
+      for (var i = 0; i < 7; i++) {
+        if (rows[j][i] == 'x') {
+          canvas.drawRect(Rect.fromLTWH(i * cell + 2, j * cell + 2, cell, cell), s);
+        }
+      }
+    }
+    for (var j = 0; j < 7; j++) {
+      for (var i = 0; i < 7; i++) {
+        if (rows[j][i] == 'x') canvas.drawRect(Rect.fromLTWH(i * cell, j * cell, cell, cell), p);
+      }
+    }
+  }
 
-Widget _button(String label, {Color color = _accent, Color text = _bg}) => Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
-      decoration: BoxDecoration(
-        color: color,
-        border: Border.all(color: _bg, width: 3),
-        boxShadow: const [BoxShadow(color: Color(0xFF000000), offset: Offset(0, 5))],
-      ),
-      child: Center(child: _t(label, 12, color: text).copyWithNoShadow()),
-    );
-
-extension on Text {
-  Text copyWithNoShadow() => Text(data!, textAlign: textAlign, style: style!.copyWith(shadows: const []));
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-Widget _hud({required int deaths, required String time, required double progress, required List<double> marks, String? level}) {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(14, 44, 14, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            _panelBox(
-              pad: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(children: [
-                Container(width: 12, height: 12, color: _danger),
-                const SizedBox(width: 8),
-                _t(deaths.toString().padLeft(2, '0'), 12),
-              ]),
-            ),
-            const SizedBox(width: 10),
-            _panelBox(
-              pad: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: _t(time, 12, color: _accent),
-            ),
-            const Spacer(),
-            _panelBox(
-              pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: _t('II', 12),
-            ),
-          ],
+Widget _hud({required int deaths, required int height, String? zone}) => Padding(
+      padding: const EdgeInsets.fromLTRB(18, 46, 18, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const SizedBox(width: 21, height: 21, child: CustomPaint(painter: _Skull())),
+          const SizedBox(width: 10),
+          _t('$deaths', 14),
+          const Spacer(),
+          _t('$height M', 14, color: _gold),
+          const Spacer(),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(border: Border.all(color: _white, width: 2), color: const Color(0x66000000)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Container(width: 4, height: 12, color: _white),
+              const SizedBox(width: 5),
+              Container(width: 4, height: 12, color: _white),
+            ]),
+          ),
+        ]),
+        if (zone != null) ...[const SizedBox(height: 14), _t(zone, 8, color: _dim, align: TextAlign.center)],
+      ]),
+    );
+
+Widget _controls({bool jumpHeld = false}) {
+  Widget pad(String label, {double size = 50, bool held = false}) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: held ? const Color(0x55FFD27A) : const Color(0x44000000),
+          border: Border.all(color: held ? _gold : const Color(0xAAF4F0EA), width: 3),
         ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 14,
-          child: LayoutBuilder(builder: (context, c) {
-            return Stack(children: [
-              Container(decoration: BoxDecoration(color: _bg, border: Border.all(color: _white, width: 2))),
-              Positioned(left: 2, top: 2, bottom: 2, width: (c.maxWidth - 4) * progress, child: Container(color: _good)),
-              for (final m in marks)
-                Positioned(left: (c.maxWidth - 4) * m, top: 0, bottom: 0, width: 4, child: Container(color: _accent)),
-            ]);
-          }),
-        ),
-        if (level != null) ...[
-          const SizedBox(height: 10),
-          _t(level, 8, color: _grey),
-        ],
-      ],
-    ),
+        child: Center(child: _t(label, held ? 12 : 16, color: held ? _gold : _white)),
+      );
+  return Positioned(
+    left: 18,
+    right: 18,
+    bottom: 20,
+    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      pad('<'),
+      const SizedBox(width: 10),
+      pad('>'),
+      const Spacer(),
+      pad(jumpHeld ? 'HOLD' : 'JUMP', size: 66, held: jumpHeld),
+    ]),
   );
 }
 
-Widget _controlsHint() => Positioned(
-      left: 0,
-      right: 0,
-      bottom: 34,
-      child: Center(child: _t('SWIPE  < ^ v >', 9, color: _grey)),
-    );
-
-Widget _tileIcon(TileCode code, {bool known = true, double size = 44}) {
-  final info = tileInfo[code]!;
-  final color = Color(info.color);
-  return Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: known ? color : _bg,
-      border: Border.all(color: known ? _white : _line, width: 3),
-    ),
-    child: Center(
-      child: _t(known ? info.symbol : '?', 14,
-              color: known ? (color.computeLuminance() > 0.5 ? _bg : _white) : _line)
-          .copyWithNoShadow(),
-    ),
-  );
-}
-
-Future<LevelData> _level(String id, {Map<String, String>? extraRows}) async {
-  final text = await rootBundle.loadString('assets/levels/$id.json');
-  final map = jsonDecode(text) as Map<String, dynamic>;
-  if (extraRows != null) (map['rows'] as Map<String, dynamic>).addAll(extraRows);
-  return LevelData.fromJson(map);
-}
-
-Future<void> _shoot(WidgetTester tester, String name, Widget screen) async {
+Future<void> _shoot(WidgetTester tester, String name, Widget screen, {double width = 360}) async {
   final key = GlobalKey();
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
-    home: RepaintBoundary(
-      key: key,
-      child: SizedBox(width: 360, height: 780, child: Material(color: _bg, child: screen)),
+    home: Align(
+      alignment: Alignment.topLeft,
+      child: RepaintBoundary(
+        key: key,
+        child: SizedBox(width: width, height: 780, child: Material(color: _ink, child: screen)),
+      ),
     ),
   ));
   await tester.pump();
@@ -227,6 +152,170 @@ Future<void> _shoot(WidgetTester tester, String name, Widget screen) async {
   });
 }
 
+// ----------------------------------------------------------------- rooms
+
+SideScene meadowRoom({HeroView? hero, double time = 1.3, bool crumble = true}) {
+  final c = Plat(104, 262, 40, 10, trap: TileCode.fakeConfidence, seed: 3)..crumble = crumble ? 0.5 : 0;
+  return SideScene(
+    biome: Biome.meadow,
+    seed: 3,
+    time: time,
+    plats: [
+      Plat(-4, 336, 188, 40, seed: 1),
+      Plat(16, 300, 44, 10, seed: 2),
+      c,
+      Plat(30, 205, 38, 10, seed: 4),
+      Plat(116, 150, 48, 12, seed: 5),
+      Plat(52, 94, 30, 9, seed: 6),
+    ],
+    decor: const [
+      Decor(DecorKind.flowers, 26, 336, seed: 1),
+      Decor(DecorKind.flowers, 150, 336, seed: 2),
+      Decor(DecorKind.mushroom, 164, 336),
+      Decor(DecorKind.bush, 26, 300),
+      Decor(DecorKind.flowers, 44, 205, seed: 3),
+      Decor(DecorKind.sign, 138, 150),
+      Decor(DecorKind.mushroom, 70, 94),
+    ],
+    hero: hero ?? HeroView(66, 336, pose: HeroPose.charge, charge: 0.7),
+  );
+}
+
+SideScene ruinsRoom({double time = 2.1}) {
+  final b = Plat(96, 268, 40, 10, trap: TileCode.betrayal, seed: 13)..slide = 16;
+  final spin = Plat(36, 108, 38, 5, trap: TileCode.spinCycle, seed: 16)..spin = 0.32;
+  return SideScene(
+    biome: Biome.ruins,
+    seed: 7,
+    time: time,
+    plats: [
+      Plat(-4, 344, 188, 46, seed: 11),
+      Plat(12, 308, 42, 12, seed: 12),
+      b,
+      Plat(22, 214, 52, 12, seed: 14),
+      Plat(108, 160, 48, 12, seed: 15),
+      spin,
+    ],
+    decor: const [
+      Decor(DecorKind.lantern, 22, 308),
+      Decor(DecorKind.banner, 52, 226),
+      Decor(DecorKind.lantern, 148, 160),
+      Decor(DecorKind.skull, 150, 344),
+      Decor(DecorKind.grave, 30, 344),
+    ],
+    hero: HeroView(98, 284, pose: HeroPose.jump),
+  );
+}
+
+SideScene depthsRoom({double time = 3.4}) {
+  final half = Plat(98, 132, 42, 10, trap: TileCode.halfGone, seed: 25)..crumble = 0.45;
+  return SideScene(
+    biome: Biome.depths,
+    seed: 11,
+    time: time,
+    plats: [
+      Plat(-4, 348, 188, 42, seed: 21),
+      Plat(14, 316, 36, 10, seed: 22),
+      Plat(72, 282, 30, 8, trap: TileCode.invisible, seed: 23)
+        ..hidden = true
+        ..found = true,
+      Plat(118, 240, 46, 12, seed: 24),
+      Plat(6, 196, 42, 10, seed: 26),
+      half,
+      Plat(58, 66, 32, 9, seed: 27),
+    ],
+    gravityZones: const [(10, 84, 34, 112)],
+    decor: const [
+      Decor(DecorKind.crystal, 150, 240),
+      Decor(DecorKind.grave, 34, 348),
+      Decor(DecorKind.crystal, 160, 348, seed: 2),
+      Decor(DecorKind.skull, 120, 348),
+    ],
+    hero: HeroView(130, 214, pose: HeroPose.fall, facing: -1),
+  );
+}
+
+SideScene deathRoom() {
+  final spikes = Plat(58, 318, 64, 12, trap: TileCode.delayedTroll, seed: 33)
+    ..spikes = 1
+    ..bloody = true;
+  return SideScene(
+    biome: Biome.ruins,
+    seed: 21,
+    time: 0.6,
+    plats: [
+      Plat(-4, 366, 188, 24, seed: 31),
+      Plat(8, 270, 40, 12, seed: 32),
+      spikes,
+      Plat(132, 250, 44, 12, seed: 34),
+      Plat(60, 170, 52, 12, seed: 35),
+    ],
+    decor: const [
+      Decor(DecorKind.skull, 52, 366),
+      Decor(DecorKind.skull, 130, 366, seed: 3),
+      Decor(DecorKind.lantern, 150, 250),
+      Decor(DecorKind.banner, 86, 182),
+    ],
+    splats: const [
+      Splat(60, 317, 12, drip: 4),
+      Splat(76, 317, 18, drip: 8),
+      Splat(98, 317, 14, drip: 5),
+      Splat(114, 317, 8),
+      Splat(66, 330, 8, drip: 12),
+      Splat(88, 330, 7, drip: 22),
+      Splat(104, 330, 6, drip: 16),
+      Splat(80, 365, 16),
+      Splat(100, 365, 10),
+      Splat(10, 269, 12, drip: 6),
+      Splat(138, 249, 9, drip: 3),
+    ],
+    gibs: const [
+      // Torn cloak, scarf and mask pieces.
+      Gib(82, 296, 5, 0),
+      Gib(100, 286, 4, 0),
+      Gib(66, 300, 4, 0),
+      Gib(112, 302, 3, 0),
+      Gib(91, 276, 4, 1),
+      Gib(74, 284, 3, 1),
+      Gib(106, 270, 3, 1),
+      Gib(88, 304, 5, 2),
+      Gib(118, 288, 3, 2),
+      // Blood spray.
+      Gib(78, 270, 2, 3),
+      Gib(96, 262, 2, 3),
+      Gib(62, 282, 2, 3),
+      Gib(120, 274, 2, 3),
+      Gib(86, 252, 1, 3),
+      Gib(72, 258, 1, 3),
+      Gib(110, 256, 1, 3),
+      Gib(54, 296, 2, 3),
+      Gib(128, 292, 2, 3),
+      Gib(94, 296, 2, 3),
+      Gib(102, 310, 2, 3),
+      Gib(70, 312, 2, 3),
+    ],
+  );
+}
+
+SideScene fakeFinishRoom() {
+  final floor = Plat(54, 262, 72, 12, trap: TileCode.fakeConfidence, seed: 43)..crumble = 0.4;
+  return SideScene(
+    biome: Biome.ruins,
+    seed: 31,
+    time: 4.2,
+    banner: 'LEVEL COMPLETE!',
+    plats: [
+      Plat(-4, 370, 188, 20, seed: 41),
+      Plat(10, 320, 34, 10, seed: 42),
+      floor,
+      Plat(136, 196, 38, 10, seed: 44),
+    ],
+    decor: const [Decor(DecorKind.skull, 30, 370), Decor(DecorKind.lantern, 156, 196)],
+    fakeFinish: (86, 262),
+    hero: HeroView(74, 274, pose: HeroPose.fall),
+  );
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -235,275 +324,269 @@ void main() {
   });
 
   testWidgets('screenshots', skip: !_enabled, (tester) async {
-    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.physicalSize = const Size(2160, 1560);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
-    final l0 = (await tester.runAsync(() => _level('level_00')))!;
-    final l1 = (await tester.runAsync(() => _level('level_01')))!;
-    final l1fake = (await tester.runAsync(() => _level('level_01', extraRows: {'150': 'F F F'})))!;
+    // 0. The three biomes side by side.
+    Widget panel(SideScene s, String n, String name) => SizedBox(
+          width: 360,
+          child: Stack(fit: StackFit.expand, children: [
+            _world(s),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 34,
+              child: Column(children: [
+                _t(n, 9, color: _dim, align: TextAlign.center),
+                const SizedBox(height: 8),
+                _t(name, 12, align: TextAlign.center),
+              ]),
+            ),
+          ]),
+        );
+    await _shoot(
+      tester,
+      '00_biomes',
+      Row(children: [
+        panel(meadowRoom(hero: HeroView(66, 336)), 'LEVELS 1-2', 'SUNSET MEADOW'),
+        panel(ruinsRoom(), 'LEVELS 3-4', 'FALLEN KINGDOM'),
+        panel(depthsRoom(), 'LEVEL 5', 'HOLLOW DEPTHS'),
+      ]),
+      width: 1080,
+    );
 
-    // 1. Title screen over a live track.
-    final title = _Scene(l1, 1, _Body(0, 0, 14.4), time: 0.1);
+    // 1. Title.
+    final title = SideScene(
+      biome: Biome.meadow,
+      seed: 5,
+      time: 0.4,
+      plats: [Plat(-4, 318, 112, 70, seed: 51), Plat(128, 362, 60, 30, seed: 52)],
+      decor: const [
+        Decor(DecorKind.sign, 18, 318),
+        Decor(DecorKind.flowers, 44, 318, seed: 4),
+        Decor(DecorKind.flowers, 70, 318, seed: 5),
+        Decor(DecorKind.bush, 96, 318),
+      ],
+      hero: HeroView(86, 318),
+    );
     await _shoot(
       tester,
       '01_title',
       Stack(fit: StackFit.expand, children: [
         _world(title),
+        Column(children: [
+          const SizedBox(height: 104),
+          _t('JUMP', 66, color: _gold, align: TextAlign.center, height: 1),
+          const SizedBox(height: 16),
+          _t('JUST UNO MORE JUMP', 11, align: TextAlign.center),
+          const Spacer(),
+          _t('TAP TO BEGIN', 14, align: TextAlign.center),
+          const SizedBox(height: 22),
+          _t('APP-O-THON 2026', 8, color: _dim, align: TextAlign.center),
+          const SizedBox(height: 38),
+        ]),
+      ]),
+    );
+
+    // 2. Meadow gameplay: charging a jump, Fake Confidence crumbling.
+    await _shoot(
+      tester,
+      '02_meadow_charge',
+      Stack(fit: StackFit.expand, children: [
+        _world(meadowRoom()),
+        _hud(deaths: 7, height: 12, zone: 'SUNSET MEADOW'),
+        _controls(jumpHeld: true),
+      ]),
+    );
+
+    // 3. Ruins: The Betrayal slides away mid-jump.
+    await _shoot(
+      tester,
+      '03_ruins_betrayal',
+      Stack(fit: StackFit.expand, children: [
+        _world(ruinsRoom()),
+        _hud(deaths: 31, height: 58, zone: 'FALLEN KINGDOM'),
+        _controls(),
+      ]),
+    );
+
+    // 4. Depths: invisible platform, gravity column, Half Gone.
+    await _shoot(
+      tester,
+      '04_depths',
+      Stack(fit: StackFit.expand, children: [
+        _world(depthsRoom()),
+        _hud(deaths: 112, height: 141, zone: 'HOLLOW DEPTHS'),
+        _controls(),
+      ]),
+    );
+
+    // 5. Brutal death on Delayed Troll spikes.
+    await _shoot(
+      tester,
+      '05_death',
+      Stack(fit: StackFit.expand, children: [
+        _world(deathRoom()),
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xEE1A1C2C), Color(0x001A1C2C), Color(0x001A1C2C), Color(0xCC1A1C2C)],
-              stops: [0.0, 0.42, 0.7, 1.0],
+              colors: [Color(0xDD07060F), Color(0x8807060F), Color(0x0007060F)],
+              stops: [0.0, 0.36, 0.55],
             ),
           ),
         ),
-        Column(children: [
-          const SizedBox(height: 120),
-          _t('JUMP', 64, color: _accent, align: TextAlign.center, height: 1),
-          const SizedBox(height: 18),
-          _t('JUST UNO MORE JUMP', 11, align: TextAlign.center),
-          const Spacer(),
-          _t('TAP TO JUMP', 16, align: TextAlign.center),
-          const SizedBox(height: 26),
-          _t('APP-O-THON 2026', 8, color: _grey, align: TextAlign.center),
-          const SizedBox(height: 40),
-        ]),
-      ]),
-    );
-
-    // 2. Gameplay with HUD: Fake Confidence section of level 1.
-    final play = _Scene(l1, 1, _Body(0, 0, 10.35), time: 0.55);
-    final collapsing = play.tile(13, 1)
-      ..solid = false
-      ..y = -0.35
-      ..shake = 1;
-    collapsing.vy = -2;
-    await _shoot(
-      tester,
-      '02_gameplay',
-      Stack(fit: StackFit.expand, children: [
-        _world(play),
-        _hud(deaths: 7, time: '00:42.3', progress: 0.08, marks: const [55 / 160, 108 / 160], level: '01 BETRAYAL BOULEVARD'),
-        _controlsHint(),
-      ]),
-    );
-
-    // 3. The Betrayal mid-slide, with last attempt's ghost.
-    final betray = _Scene(l0, 0, _Body(0, 0.85, 56.9), time: 0.62, ghost: _Body(1, 0, 57.6), ghostAlpha: 0.5);
-    for (final r in [59, 63]) {
-      final b = betray.tile(r, 1);
-      b.x = r == 59 ? 0.55 : 0.0;
-      b.triggered = r == 59;
-    }
-    await _shoot(
-      tester,
-      '03_betrayal_ghost',
-      Stack(fit: StackFit.expand, children: [
-        _world(betray),
-        _hud(deaths: 3, time: '00:31.8', progress: 56.9 / 120, marks: const [50 / 120, 80 / 120], level: '00 TRUST ISSUES'),
-      ]),
-    );
-
-    // 4. Death overlay after a Fake Confidence tile.
-    final death = _Scene(l1, 1, _Body(0, -0.9, 13.3), time: 0.8);
-    death.tile(13, 1)
-      ..solid = false
-      ..y = -1.6;
-    await _shoot(
-      tester,
-      '04_death',
-      Stack(fit: StackFit.expand, children: [
-        _world(death),
-        Container(color: const Color(0x99000000)),
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26),
-            child: _panelBox(
-              border: _danger,
-              pad: const EdgeInsets.fromLTRB(18, 24, 18, 24),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _t('YOU DIED', 22, color: _danger, align: TextAlign.center),
-                const SizedBox(height: 22),
-                _t(deathMessages[DeathCause.fakeConfidence]!.first.toUpperCase(), 11, align: TextAlign.center, height: 1.7),
-                const SizedBox(height: 22),
-                _t('DEATHS: 08', 10, color: _accent, align: TextAlign.center),
-                const SizedBox(height: 28),
-                _t('TAP TO RETRY', 12, align: TextAlign.center),
-              ]),
-            ),
-          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 120,
+          child: Column(children: [
+            _t('SPLAT.', 34, color: _blood, align: TextAlign.center, height: 1),
+            const SizedBox(height: 26),
+            _t('IT WAS WAITING\nFOR YOU.', 12, align: TextAlign.center, height: 1.7),
+            const SizedBox(height: 22),
+            _t('FELL 2 SCREENS  ·  DEATH #23', 8, color: _dim, align: TextAlign.center),
+          ]),
         ),
+        Positioned(left: 0, right: 0, bottom: 70, child: _t('TAP TO TRY AGAIN', 12, color: _gold, align: TextAlign.center)),
       ]),
     );
 
-    // 5. Fake Finish: the banner, the floor dropping, the real gate ahead.
-    final fake = _Scene(l1fake, 1, _Body(0, 0.9, 151.2), time: 1.1, bannerText: 'LEVEL COMPLETE!');
-    for (var lane = 0; lane < 3; lane++) {
-      fake.tile(152, lane)
-        ..solid = false
-        ..y = -0.5
-        ..shake = 1;
-      fake.tile(153, lane)
-        ..solid = false
-        ..y = -0.2
-        ..shake = 1;
-    }
+    // 6. Fake Finish.
     await _shoot(
       tester,
-      '05_fake_finish',
+      '06_fake_finish',
       Stack(fit: StackFit.expand, children: [
-        _world(fake),
-        _hud(deaths: 23, time: '02:14.9', progress: 151.2 / 160, marks: const [55 / 160, 108 / 160]),
+        _world(fakeFinishRoom()),
+        _hud(deaths: 46, height: 96, zone: 'FALLEN KINGDOM'),
       ]),
     );
 
-    // 6. Pattern Journal.
-    Widget patternRow(String name, List<TileCode> seq, int known) => Padding(
+    // 7. Pattern Journal over a dimmed Depths backdrop.
+    Widget slot(TileCode code, bool known) {
+      final info = tileInfo[code]!;
+      final col = Color(info.color);
+      return Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: known ? col : const Color(0x88000000),
+          border: Border.all(color: known ? _white : const Color(0xFF4A3F6E), width: 3),
+        ),
+        child: Center(
+          child: Text(known ? info.symbol : '?',
+              style: TextStyle(
+                  fontFamily: 'PressStart2P',
+                  fontSize: 13,
+                  color: known ? (col.computeLuminance() > 0.45 ? _ink : _white) : const Color(0xFF6E5EA0))),
+        ),
+      );
+    }
+
+    Widget row(String name, List<TileCode> seq, int known) => Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _t(name, 9, color: _grey),
+            _t(name, 9, color: _dim),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (var i = 0; i < seq.length; i++) _tileIcon(seq[i], known: i < known, size: 38),
-            ]),
+            Wrap(spacing: 6, runSpacing: 6, children: [for (var i = 0; i < seq.length; i++) slot(seq[i], i < known)]),
           ]),
         );
-    final p = l1.patterns;
+    const s = TileCode.safe, c = TileCode.fakeConfidence, b = TileCode.betrayal, h = TileCode.halfGone;
+    const r = TileCode.spinCycle, inv = TileCode.invisible;
     await _shoot(
       tester,
-      '06_pattern_journal',
-      Padding(
-        padding: const EdgeInsets.fromLTRB(18, 52, 18, 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _t('PATTERN', 20, color: _accent),
-          _t('JOURNAL', 20, color: _accent),
-          const SizedBox(height: 14),
-          _t('< 01 BETRAYAL BOULEVARD >', 9),
-          const SizedBox(height: 18),
-          _panelBox(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              patternRow('PATTERN A', p['C6']!, 6),
-              patternRow('PATTERN B', p['H5']!, 3),
-              patternRow('PATTERN C', p['MIX']!, 0),
-            ]),
-          ),
-          const SizedBox(height: 18),
-          _panelBox(
-            border: _accent,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _tileIcon(TileCode.fakeConfidence),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _t(tileInfo[TileCode.fakeConfidence]!.name.toUpperCase(), 10, color: _accent),
-                  const SizedBox(height: 8),
-                  _t(tileInfo[TileCode.fakeConfidence]!.description, 8, height: 1.7),
-                ]),
-              ),
-            ]),
-          ),
-          const Spacer(),
-          _t('9 OF 19 SLOTS FOUND', 9, color: _grey, align: TextAlign.center),
-        ]),
-      ),
-    );
-
-    // 7. Level select.
-    Widget card(String n, String name, int stars, String best, String deaths, {bool locked = false, bool current = false}) =>
+      '07_pattern_journal',
+      Stack(fit: StackFit.expand, children: [
+        _world(depthsRoom()),
+        Container(color: const Color(0xCC07060F)),
         Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _panelBox(
-            border: current ? _accent : (locked ? _line : _white),
-            fill: locked ? const Color(0xFF1F2236) : _panel,
-            child: Row(children: [
-              _t(n, 18, color: locked ? _line : _accent),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _t(locked ? '???' : name, 9, color: locked ? _line : _white),
-                  const SizedBox(height: 8),
-                  if (locked)
-                    _t('LOCKED', 8, color: _line)
-                  else
-                    Row(children: [
-                      for (var i = 0; i < 3; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Container(width: 12, height: 12, color: i < stars ? _accent : _line),
-                        ),
-                      const SizedBox(width: 8),
-                      _t('$best  x$deaths', 8, color: _grey),
-                    ]),
-                ]),
-              ),
-            ]),
-          ),
-        );
-    await _shoot(
-      tester,
-      '07_level_select',
-      Padding(
-        padding: const EdgeInsets.fromLTRB(18, 52, 18, 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _t('SELECT', 20, color: _accent),
-          _t('LEVEL', 20, color: _accent),
-          const SizedBox(height: 26),
-          card('00', 'TRUST ISSUES', 3, '0:21.4', '2'),
-          card('01', 'BETRAYAL BLVD', 1, '1:02.7', '19', current: true),
-          card('02', 'NOW YOU SEE ME', 0, '', '', locked: true),
-          card('03', 'SPIN DOCTOR', 0, '', '', locked: true),
-          card('04', 'THE LONG CON', 0, '', '', locked: true),
-          const Spacer(),
-          _button('PLAY 01'),
-        ]),
-      ),
-    );
-
-    // 8. Leaderboard: Hall of Shame.
-    const shame = [
-      ('gravity_victim', 1204),
-      ('trust_no_tile', 987),
-      ('one_more_jump', 803),
-      ('void_enjoyer', 655),
-      ('half_gone_hank', 512),
-      ('fake_finisher', 430),
-      ('YOU', 211),
-    ];
-    await _shoot(
-      tester,
-      '08_hall_of_shame',
-      Padding(
-        padding: const EdgeInsets.fromLTRB(18, 52, 18, 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _t('LEADER', 20, color: _accent),
-          _t('BOARDS', 20, color: _accent),
-          const SizedBox(height: 22),
-          Row(children: [
-            Expanded(child: _button('SPEEDRUN', color: _panel, text: _grey)),
-            const SizedBox(width: 10),
-            Expanded(child: _button('SHAME', color: _danger, text: _white)),
-          ]),
-          const SizedBox(height: 22),
-          _panelBox(
-            child: Column(children: [
-              for (var i = 0; i < shame.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Row(children: [
-                    SizedBox(width: 38, child: _t(i == shame.length - 1 ? '42' : '${i + 1}', 10, color: i == 0 ? _danger : _grey)),
-                    Expanded(child: _t(shame[i].$1, 9, color: shame[i].$1 == 'YOU' ? _accent : _white)),
-                    _t('${shame[i].$2}', 10, color: i == 0 ? _danger : _white),
+          padding: const EdgeInsets.fromLTRB(22, 56, 22, 22),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _t('PATTERN', 20, color: _gold),
+            _t('JOURNAL', 20, color: _gold),
+            const SizedBox(height: 14),
+            _t('< FALLEN KINGDOM >', 9),
+            const SizedBox(height: 24),
+            row('THE CLIMB', [s, s, b, s, c, s], 6),
+            row('THE ARCHES', [s, r, s, h, s], 3),
+            row('THE THRONE', [s, inv, b, s, c, h, s, r], 0),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: const Color(0x99000000), border: Border.all(color: _violet, width: 2)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                slot(b, true),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _t('THE BETRAYAL', 10, color: _gold),
+                    const SizedBox(height: 8),
+                    _t(tileInfo[b]!.description, 8, height: 1.7),
                   ]),
                 ),
-            ]),
+              ]),
+            ),
+            const Spacer(),
+            _t('9 OF 19 SECRETS FOUND', 9, color: _dim, align: TextAlign.center),
+          ]),
+        ),
+      ]),
+    );
+
+    // 8. Level select: the climb from sunset to darkness.
+    Widget card(String n, String name, String biome, Color accent, {int stars = 0, String? best, bool locked = false}) =>
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: locked ? const Color(0xAA07060F) : const Color(0xBB0B0910),
+            border: Border.all(color: locked ? const Color(0xFF3A3256) : accent, width: 2),
           ),
-          const Spacer(),
-          _t('TOTAL DEATHS, ALL LEVELS', 8, color: _grey, align: TextAlign.center),
-        ]),
-      ),
+          child: Row(children: [
+            _t(n, 18, color: locked ? const Color(0xFF3A3256) : accent),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _t(locked ? '? ? ?' : name, 9, color: locked ? const Color(0xFF4A3F6E) : _white),
+                const SizedBox(height: 7),
+                _t(locked ? biome : (best ?? biome), 7, color: locked ? const Color(0xFF4A3F6E) : _dim),
+              ]),
+            ),
+            if (!locked)
+              Row(children: [
+                for (var i = 0; i < 3; i++)
+                  Container(margin: const EdgeInsets.only(left: 3), width: 10, height: 10, color: i < stars ? _gold : const Color(0xFF3A3256)),
+              ]),
+          ]),
+        );
+    await _shoot(
+      tester,
+      '08_level_select',
+      Stack(fit: StackFit.expand, children: [
+        _world(ruinsRoom()),
+        Container(color: const Color(0x99000000)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 56, 20, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _t('THE CLIMB', 20, color: _gold),
+            const SizedBox(height: 26),
+            card('01', 'TRUST ISSUES', 'SUNSET MEADOW', const Color(0xFFFFA55C), stars: 3, best: '0:21.4  ·  2 DEATHS'),
+            card('02', 'BETRAYAL BLVD', 'SUNSET MEADOW', const Color(0xFFFFA55C), stars: 2, best: '1:02.7  ·  19 DEATHS'),
+            card('03', 'NOW YOU SEE ME', 'FALLEN KINGDOM', const Color(0xFFC08098), stars: 1, best: '3:40.0  ·  61 DEATHS'),
+            card('04', 'SPIN DOCTOR', 'FALLEN KINGDOM', const Color(0xFFC08098), locked: true),
+            card('05', 'THE LONG CON', 'HOLLOW DEPTHS', _violet, locked: true),
+            const Spacer(),
+            Container(
+              height: 56,
+              decoration: BoxDecoration(color: _gold, border: Border.all(color: _ink, width: 3)),
+              child: Center(child: Text('CONTINUE', style: TextStyle(fontFamily: 'PressStart2P', fontSize: 13, color: _ink))),
+            ),
+          ]),
+        ),
+      ]),
     );
   });
 }
+
