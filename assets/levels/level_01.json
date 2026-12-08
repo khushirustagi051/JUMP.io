@@ -1,0 +1,40 @@
+{
+  "id": "level_01",
+  "name": "Betrayal Boulevard",
+  "speed": 8.0,
+  "gravity": 1.0,
+  "finishRow": 160,
+  "minTimeMs": 18000,
+  "parTimeMs": 32400,
+  "deathTarget": 12,
+  "palette": ["#1a1c2c", "#5d275d", "#b13e53", "#ef7d57", "#ffcd75", "#a7f070"],
+  "patterns": {
+    "C6": ["S", "S", "S", "S", "S", "C"],
+    "H5": ["S", "S", "S", "S", "H"],
+    "MIX": ["S", "S", "S", "H", "S", "S", "S", "C"],
+    "C4": ["S", "S", "S", "C"]
+  },
+  "lanes": [
+    { "lane": 0, "from": 10, "to": 55, "pattern": "C6", "offset": 0 },
+    { "lane": 1, "from": 10, "to": 55, "pattern": "C6", "offset": 2 },
+    { "lane": 2, "from": 10, "to": 55, "pattern": "C6", "offset": 4 },
+    { "lane": 0, "from": 60, "to": 105, "pattern": "H5", "offset": 0 },
+    { "lane": 1, "from": 60, "to": 105, "pattern": "H5", "offset": 2 },
+    { "lane": 2, "from": 60, "to": 105, "pattern": "H5", "offset": 4 },
+    { "lane": 0, "from": 112, "to": 156, "pattern": "MIX", "offset": 0 },
+    { "lane": 1, "from": 112, "to": 156, "pattern": "MIX", "offset": 4 },
+    { "lane": 2, "from": 112, "to": 156, "pattern": "C4", "offset": 1 }
+  ],
+  "rows": {
+    "28": "J J J",
+    "36": "L L L",
+    "55": "S S S",
+    "84": "X L X",
+    "96": "J S J",
+    "108": "S S S"
+  },
+  "checkpoints": [55, 108],
+  "params": {
+    "C": { "delayMs": 350 }
+  }
+}
