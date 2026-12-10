@@ -5,3 +5,5 @@ Every asset in this repo is original, CC0 or SIL Open Font License (SRS NFR-13).
 | Asset | Path | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | Press Start 2P font | `assets/fonts/PressStart2P-Regular.ttf` | CodeMan38 | SIL Open Font License 1.1 | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) |
+| All sound effects | `assets/audio/sfx/*.wav` | JUMP team (synthesised by `tool/make_sfx.dart`) | Original | This repo |
+| Pixel art (backdrops, hero, platforms, props) | `lib/game/side/` | JUMP team (drawn in code) | Original | This repo |
