@@ -212,7 +212,10 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
 
     // The music darkens as you climb into each new zone.
     final music = switch (level.rooms[room].biome) {
-      'ruins' || 'blue' => Music.ruins,
+      'ruins' || 'blue' || 'clock' => Music.ruins,
+      // The golden sanctum is calm and hopeful: that's the lie.
+      'gold' => Music.menu,
+      'rot' => Music.depths,
       'depths' => Music.depths,
       _ => Music.level,
     };

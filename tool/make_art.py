@@ -26,7 +26,16 @@ os.makedirs(OUT, exist_ok=True)
 
 # Alpha below this is haze or background (the depths sheet has a near-opaque
 # purple haze around every piece).
-ALPHA_CUT = {'kingdom': 160, 'blue': 160, 'depths': 242}
+ALPHA_CUT = {'kingdom': 160, 'blue': 160, 'depths': 242, 'clock': 160, 'gold': 160, 'rot': 160}
+
+# The final-level sheets (level 4 and 5) are laid out differently: smaller
+# platforms count too, and their bottom row has a chain where the older ones
+# have a stair. The level 4 sheet has a white background, not transparency.
+MIN_PLATFORM_W = {'clock': 60, 'gold': 60, 'rot': 60}
+WHITE_BACKGROUND = {'clock'}
+# Sheets with no bottom row of small parts.
+NO_BOTTOM_ROW = {'clock'}
+NEW_BOTTOM_ROW = ['block', 'block2', 'cornerL', 'cornerR', 'vines', 'chain', 'stairL', 'stairR', 'pillar', 'banner', 'banner2']
 
 BOTTOM_ROW = ['block', 'block2', 'cornerL', 'cornerR', 'vines', 'stairL', 'stairR', 'pillar', 'vines2', 'banner',
               'banner2', 'vines3']
@@ -64,6 +73,19 @@ def components(mask, w, h, reach=2, min_size=20):
 
 def platform_sheet(biome):
     im = Image.open(os.path.join(SRC, f'plat_{biome}.png')).convert('RGBA')
+    if biome in WHITE_BACKGROUND:
+        # Flood the white background from a corner, then make it transparent.
+        from PIL import ImageDraw
+        rgb = im.convert('RGB')
+        ImageDraw.floodfill(rgb, (0, 0), (255, 0, 255), thresh=40)
+        px_ = rgb.load()
+        a_ = Image.new('L', rgb.size, 255)
+        ap = a_.load()
+        for yy in range(rgb.height):
+            for xx in range(rgb.width):
+                if px_[xx, yy] == (255, 0, 255):
+                    ap[xx, yy] = 0
+        im = Image.merge('RGBA', (*im.convert('RGB').split(), a_))
     cut = ALPHA_CUT[biome]
     r, g, b, a = im.split()
     a = a.point(lambda v: 255 if v >= cut else 0)
@@ -78,6 +100,7 @@ def platform_sheet(biome):
     parts = components(mask, sw, sh)
     full = a.load()
     platforms, bottom = [], []
+    named_extra = {}
     for p in parts:
         x0, y0, x1, y1 = [v * S for v in p['box']]
         # Tighten to the real opaque pixels.
@@ -88,10 +111,14 @@ def platform_sheet(biome):
         x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
         w, h = x1 - x0, y1 - y0
         cy = (y0 + y1) / 2
-        if cy > 830:
+        if cy > 0.76 * H and biome not in NO_BOTTOM_ROW:
             bottom.append((x0, y0, w, h))
             continue
-        if w < 150:
+        if h > w * 1.3:
+            # Tall and narrow: a pillar, not a platform.
+            named_extra.setdefault('pillar', [x0, y0, w, h])
+            continue
+        if w < MIN_PLATFORM_W.get(biome, 150):
             continue
         # The walking surface: the first row that is at least half solid.
         surface = 0
@@ -105,11 +132,12 @@ def platform_sheet(biome):
         left, right = (min(solid) - x0, max(solid) + 1 - x0) if solid else (0, w)
         platforms.append({'rect': [x0, y0, w, h], 'surface': surface, 'left': left, 'right': right})
     bottom.sort(key=lambda r: r[0])
-    named = {}
-    for i, rect in enumerate(bottom[:len(BOTTOM_ROW)]):
-        named[BOTTOM_ROW[i]] = list(rect)
-    if len(bottom) != len(BOTTOM_ROW):
-        print(f'  warning: {biome} bottom row has {len(bottom)} pieces, expected {len(BOTTOM_ROW)}')
+    row_names = NEW_BOTTOM_ROW if biome in MIN_PLATFORM_W else BOTTOM_ROW
+    named = dict(named_extra)
+    for i, rect in enumerate(bottom[:len(row_names)]):
+        named[row_names[i]] = list(rect)
+    if bottom and len(bottom) != len(row_names):
+        print(f'  warning: {biome} bottom row has {len(bottom)} pieces, expected {len(row_names)}')
     platforms.sort(key=lambda p: p['right'] - p['left'])
     im.save(os.path.join(OUT, f'plat_{biome}.png'), optimize=True)
     print(f'{biome}: {len(platforms)} platforms, parts {sorted(named)}')
@@ -255,7 +283,7 @@ def flag():
 
 
 manifest = {'biomes': {}, 'hero': hero(), 'spikes': spikes(), 'flag': flag()}
-for biome in ['kingdom', 'blue', 'depths']:
+for biome in ['kingdom', 'blue', 'depths', 'clock', 'gold', 'rot']:
     manifest['biomes'][biome] = {**backdrop(biome), **platform_sheet(biome)}
 with open(os.path.join(OUT, 'art.json'), 'w') as f:
     json.dump(manifest, f, indent=1)

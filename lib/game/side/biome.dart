@@ -179,6 +179,48 @@ class Biome {
     vignette: 0.5,
   );
 
+  /// The same look under another name (the final levels' art replaces the
+  /// procedural look; their names show in the HUD).
+  Biome renamed(String n) => Biome(
+    name: n,
+    sky: sky,
+    hasSun: hasSun,
+    sunX: sunX,
+    sunY: sunY,
+    sunR: sunR,
+    sunColor: sunColor,
+    sunGlow: sunGlow,
+    clouds: clouds,
+    cloudLight: cloudLight,
+    cloudShade: cloudShade,
+    farStyle: farStyle,
+    farBack: farBack,
+    far: far,
+    farRim: farRim,
+    midStyle: midStyle,
+    mid: mid,
+    midRim: midRim,
+    haze: haze,
+    hazeAlpha: hazeAlpha,
+    fg: fg,
+    ground: ground,
+    top: top,
+    topLight: topLight,
+    body: body,
+    bodyLight: bodyLight,
+    bodyDark: bodyDark,
+    outline: outline,
+    glow: glow,
+    lamp: lamp,
+    drift: drift,
+    particle: particle,
+    vignette: vignette,
+  );
+
+  static final clock = ruins.renamed('Clockwork Cathedral');
+  static final gold = meadow.renamed('Golden Sanctum');
+  static final rot = depths.renamed('Corrupted Sanctum');
+
   /// Level 0–1 meadow, 2–3 ruins, 4+ depths.
   static Biome forLevel(int index) => index <= 1 ? meadow : (index <= 3 ? ruins : depths);
 }

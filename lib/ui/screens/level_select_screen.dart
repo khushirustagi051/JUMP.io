@@ -61,12 +61,18 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
 
   static String _biomeName(String b) => switch (b) {
     'ruins' || 'blue' => 'BLUE RUINS',
+    'clock' => 'CLOCKWORK CATHEDRAL',
+    'gold' => 'GOLDEN SANCTUM',
+    'rot' => 'CORRUPTED SANCTUM',
     'depths' => 'HOLLOW DEPTHS',
     _ => 'FALLEN KINGDOM',
   };
 
   static Color _accent(String b) => switch (b) {
     'ruins' || 'blue' => const Color(0xFF6FA8E0),
+    'clock' => const Color(0xFFD0604A),
+    'gold' => const Color(0xFFE8C068),
+    'rot' => const Color(0xFFB04AA0),
     'depths' => Ui.violet,
     _ => const Color(0xFFFFA55C),
   };

@@ -16,6 +16,7 @@ bool _standable(Body b) =>
     b.code == TileCode.invisible ||
     b.code == TileCode.delayedTroll ||
     b.code == TileCode.halfGone ||
+    b.code == TileCode.spinCycle ||
     b.code == TileCode.pattern;
 
 /// Row label for messages, e.g. "room 1 row 7 cols 8-10".
@@ -90,6 +91,8 @@ String describe(LevelData level, Body b) {
         }
         for (final dir in const [-1, 0, 1]) {
           for (var charge = 0.0; charge <= 1.0001; charge += 0.05) {
+            // A spin plank flips 0.4 s after you land: only jumps you can charge by then.
+            if (from.code == TileCode.spinCycle && charge > 0.55) continue;
             w.reset();
             if (keepRight != null) {
               from

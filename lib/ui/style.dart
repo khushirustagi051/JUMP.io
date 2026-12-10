@@ -38,6 +38,9 @@ abstract final class Ui {
   /// the screen height as it had there.
   static const _mockHeight = 544.0;
 
+  /// Lettering that exists only in the mockup's locked colour.
+  static const lockedOnly = {'SPIN DOCTOR', 'THE LONG CON', '04', '05', 'COMING SOON'};
+
   static String _key(String s) => s.toUpperCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
   static Future<void> loadLettering() async {
@@ -96,7 +99,13 @@ class PxText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final art = Ui.letteringFor(text);
-    if (art != null) return Lettering(art, dimmed: color == Ui.locked || color == Ui.lockedText);
+    if (art != null) {
+      final dimmed = color == Ui.locked || color == Ui.lockedText;
+      // The mockup only had these words in their dim "locked" colour: when
+      // they are shown unlocked, recolour them.
+      final recolour = !dimmed && Ui.lockedOnly.contains(Ui._key(text)) ? color : null;
+      return Lettering(art, dimmed: dimmed, colour: recolour);
+    }
     return Text(
       Ui.text(text),
       textAlign: align,
@@ -107,15 +116,22 @@ class PxText extends StatelessWidget {
 
 /// A piece of lettering cut from the mockup, at the size it had there.
 class Lettering extends StatelessWidget {
-  const Lettering(this.art, {super.key, this.dimmed = false});
+  const Lettering(this.art, {super.key, this.dimmed = false, this.colour});
   final (String, double) art;
   final bool dimmed;
+
+  /// Recolour the lettering (keeping its shape and shading by brightness).
+  final Color? colour;
 
   @override
   Widget build(BuildContext context) {
     final (file, mockHeight) = art;
     final h = mockHeight * MediaQuery.sizeOf(context).height / Ui._mockHeight;
     Widget img = Image.asset(file, height: h, filterQuality: FilterQuality.medium);
+    final c = colour;
+    if (c != null) {
+      img = ColorFiltered(colorFilter: ColorFilter.mode(c, BlendMode.srcIn), child: img);
+    }
     if (dimmed) {
       img = Opacity(
         opacity: 0.45,

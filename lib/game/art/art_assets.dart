@@ -179,6 +179,9 @@ class ArtAssets {
   /// Art for a biome by its display name.
   BiomeArt forBiome(String name) => switch (name) {
     'Blue Ruins' => biomes['blue']!,
+    'Clockwork Cathedral' => biomes['clock'] ?? biomes['blue']!,
+    'Golden Sanctum' => biomes['gold'] ?? biomes['kingdom']!,
+    'Corrupted Sanctum' => biomes['rot'] ?? biomes['depths']!,
     'Hollow Depths' => biomes['depths']!,
     _ => biomes['kingdom']!,
   };

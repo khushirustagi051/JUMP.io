@@ -248,7 +248,7 @@ class ArtRenderer implements WorldRenderer {
           0.64, 0.15, 0.26, 0, 0, //
           0, 0, 0, 1, 0,
         ]),
-        'Hollow Depths' => const ColorFilter.matrix(<double>[
+        'Hollow Depths' || 'Corrupted Sanctum' => const ColorFilter.matrix(<double>[
           0.6, 0.08, 0.12, 0, 0, //
           0.2, 0.28, 0.12, 0, 0, //
           0.44, 0.12, 0.48, 0, 0, //
@@ -281,7 +281,29 @@ class ArtRenderer implements WorldRenderer {
           1,
           0,
         ]),
-        'Hollow Depths' => const ColorFilter.matrix(<double>[
+        'Clockwork Cathedral' => const ColorFilter.matrix(<double>[
+          0.85,
+          0.05,
+          0,
+          0,
+          0,
+          0,
+          0.62,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.55,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]),
+        'Hollow Depths' || 'Corrupted Sanctum' => const ColorFilter.matrix(<double>[
           0.8,
           0,
           0.05,
@@ -391,7 +413,14 @@ class ArtRenderer implements WorldRenderer {
   }
 
   void _wall(Canvas c, BiomeArt b, Plat p) {
-    final block = b.parts['block'] ?? b.parts.values.first;
+    final block = b.parts['block'];
+    if (block == null) {
+      // No block on this sheet: stack the narrowest platform piece.
+      for (var y = p.y; y < p.y + p.h - 0.5; y += 15) {
+        _dress(c, b, p.x, y, p.w, p.seed);
+      }
+      return;
+    }
     for (var y = p.y; y < p.y + p.h - 0.5; y += 15) {
       for (var x = p.x; x < p.x + p.w - 0.5; x += 15) {
         c.drawImageRect(b.sheet, block, Rect.fromLTWH(x, y, 15, 15), _img);

@@ -8,7 +8,7 @@ Every asset in this repo is original, CC0 or SIL Open Font License (SRS NFR-13).
 | Music loops (menu, meadow, ruins, depths) | `assets/audio/music/*.wav` | JUMP team (composed by `tool/make_music.dart`) | Original | This repo |
 | All sound effects | `assets/audio/sfx/*.wav` | JUMP team (synthesised by `tool/make_sfx.dart`) | Original | This repo |
 | Pixel art (backdrops, hero, platforms, props) | `lib/game/side/` | JUMP team (drawn in code) | Original | This repo |
-| Backdrops, platform sheets, hero character | `assets/images/art/` | JUMP team (from the JUMP Character, Backdrops and Platform Asset Book; cut by `tool/make_art.py`) | Project's own | This repo |
+| Backdrops, platform sheets, hero character (incl. Level 4-5 asset book) | `assets/images/art/` | JUMP team (from the JUMP Character, Backdrops and Platform Asset Book; cut by `tool/make_art.py`) | Project's own | This repo |
 | Amarante font | `assets/fonts/Amarante-Regular.ttf` | Sorkin Type Co | SIL Open Font License 1.1 (`assets/fonts/Amarante-OFL.txt`) | [Google Fonts](https://fonts.google.com/specimen/Amarante) |
 | Cormorant SC font | `assets/fonts/CormorantSC-Bold.ttf` | The Cormorant Project Authors | SIL Open Font License 1.1 (`assets/fonts/CormorantSC-OFL.txt`) | [Google Fonts](https://fonts.google.com/specimen/Cormorant+SC) |
 | UI lettering (level-select words) | `assets/images/ui/` | JUMP team (cut from the team's level-select mockup by `tool/make_ui_text.py`) | Project's own | This repo |

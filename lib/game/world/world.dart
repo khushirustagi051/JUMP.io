@@ -1242,6 +1242,9 @@ class GameWorld {
 
   static Biome biomeNamed(String name) => switch (name) {
     'ruins' || 'blue' => Biome.ruins,
+    'clock' => Biome.clock,
+    'gold' => Biome.gold,
+    'rot' => Biome.rot,
     'depths' => Biome.depths,
     _ => Biome.meadow,
   };

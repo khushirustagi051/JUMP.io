@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jump/game/level/level_data.dart';
 
-const _biomes = {'kingdom', 'blue', 'depths', 'meadow', 'ruins'};
+const _biomes = {'kingdom', 'blue', 'depths', 'clock', 'gold', 'rot', 'meadow', 'ruins'};
 const _solid = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
 void main() {
