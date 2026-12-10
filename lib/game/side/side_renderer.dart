@@ -183,13 +183,14 @@ class SideRenderer implements WorldRenderer {
     // Rock walls beyond the edges of the room.
     if (s.walls) {
       final top = s.camY - 4, height = h + 8.0;
-      if (s.camX < 0) {
-        g.rect(s.camX - 2, top, -s.camX + 2, height, b.fg);
-        g.rect(-1, top, 1, height, b.outline);
+      final l = s.roomLeft, rr = s.roomLeft + roomWidth;
+      if (s.wallLeft && s.camX < l) {
+        g.rect(s.camX - 2, top, l - s.camX + 2, height, b.fg);
+        g.rect(l - 1, top, 1, height, b.outline);
       }
-      if (s.camX + w > roomWidth) {
-        g.rect(roomWidth.toDouble(), top, s.camX + w - roomWidth + 2, height, b.fg);
-        g.rect(roomWidth.toDouble(), top, 1, height, b.outline);
+      if (s.wallRight && s.camX + w > rr) {
+        g.rect(rr, top, s.camX + w - rr + 2, height, b.fg);
+        g.rect(rr, top, 1, height, b.outline);
       }
     }
     c.restore();

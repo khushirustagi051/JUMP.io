@@ -397,16 +397,16 @@ class ArtRenderer implements WorldRenderer {
   // ------------------------------------------------------------- frame
 
   void _walls(Canvas c, SideScene s, double w, double h) {
-    const room = SideRenderer.roomWidth * 1.0;
+    final l = s.roomLeft, r = s.roomLeft + SideRenderer.roomWidth;
     final top = s.camY - 4, height = h + 8;
     const dark = Color(0xF20A0810), edge = Color(0x33FFFFFF);
-    if (s.camX < 0) {
-      c.drawRect(Rect.fromLTWH(s.camX - 2, top, -s.camX + 2, height), _p..color = dark);
-      c.drawRect(Rect.fromLTWH(-0.6, top, 0.6, height), _p..color = edge);
+    if (s.wallLeft && s.camX < l) {
+      c.drawRect(Rect.fromLTWH(s.camX - 2, top, l - s.camX + 2, height), _p..color = dark);
+      c.drawRect(Rect.fromLTWH(l - 0.6, top, 0.6, height), _p..color = edge);
     }
-    if (s.camX + w > room) {
-      c.drawRect(Rect.fromLTWH(room, top, s.camX + w - room + 2, height), _p..color = dark);
-      c.drawRect(Rect.fromLTWH(room, top, 0.6, height), _p..color = edge);
+    if (s.wallRight && s.camX + w > r) {
+      c.drawRect(Rect.fromLTWH(r, top, s.camX + w - r + 2, height), _p..color = dark);
+      c.drawRect(Rect.fromLTWH(r, top, 0.6, height), _p..color = edge);
     }
   }
 

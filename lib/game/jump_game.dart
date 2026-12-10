@@ -45,7 +45,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
 
   double _acc = 0;
   double _elapsed = 0;
-  double _camY = 0;
+  double _camY = 0, _camX = 0;
   bool _camSnap = true;
   double _shake = 0;
   double _finishDelay = -1;
@@ -180,21 +180,28 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     final h = sim.hero;
     _elapsedMs.value = _elapsed.round();
     _heightM.value = math.max(0, ((level.start.y - h.y) / LevelData.cell).round());
-    _progress.value = ((level.start.y - h.y) / (level.start.y - level.finish.y)).clamp(0.0, 1.0);
+    final total = math.sqrt(math.pow(level.finish.x - level.start.x, 2) + math.pow(level.finish.y - level.start.y, 2));
+    final left = math.sqrt(math.pow(level.finish.x - h.x, 2) + math.pow(level.finish.y - h.y, 2));
+    _progress.value = total == 0 ? 1 : (1 - left / total).clamp(0.0, 1.0);
     _charging.value = h.charging;
 
     // Camera: frame the room the hero is in, one screen at a time, with a quick ease.
-    final (_, viewH) = SideRenderer.viewFor(size.toSize());
-    final room = level.roomAt(h.y - Phys.height / 2);
-    final target = LevelData.roomTop(room) - (viewH - LevelData.roomHeight) / 2;
+    // Works in every direction: the camera follows the room, left, right, up or down.
+    final (viewW, viewH) = SideRenderer.viewFor(size.toSize());
+    final room = sim.room;
+    final r = level.rooms[room];
+    final tx = r.left - (viewW - LevelData.width) / 2;
+    final ty = r.top - (viewH - LevelData.roomHeight) / 2;
     if (_camSnap) {
-      _camY = target;
+      _camX = tx;
+      _camY = ty;
       _camSnap = false;
     } else {
-      final d = target - _camY;
-      _camY = d.abs() < 0.5 ? target : _camY + d * math.min(1, dt * 16);
+      final ease = math.min(1.0, dt * 14);
+      _camX = (tx - _camX).abs() < 0.5 ? tx : _camX + (tx - _camX) * ease;
+      _camY = (ty - _camY).abs() < 0.5 ? ty : _camY + (ty - _camY) * ease;
     }
-    _zone.value = sim.biomeAt(_camY + viewH / 2).name.toUpperCase();
+    _zone.value = sim.biomeOf(room).name.toUpperCase();
 
     // The music darkens as you climb into each new zone.
     final music = switch (level.rooms[room].biome) {
@@ -216,18 +223,23 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     final screen = size.toSize();
     final (viewW, viewH) = SideRenderer.viewFor(screen);
     final top = _camY - 50, bottom = _camY + viewH + 50;
+    final leftX = _camX - 60, rightX = _camX + viewW + 60;
     bool visible(double y, double h) => y + h > top && y < bottom;
+    bool visibleX(double x, double w) => x + w > leftX && x < rightX;
 
-    final plats = [for (final p in sim.platViews()) if (visible(p.y, p.h + 40)) p];
-    final midY = _camY + viewH / 2;
-    final room = level.roomAt(midY);
+    final plats = [for (final p in sim.platViews()) if (visible(p.y, p.h + 40) && visibleX(p.x, p.w)) p];
+    final room = sim.room;
+    final r = level.rooms[room];
     final scene = SideScene(
-      biome: sim.biomeAt(midY),
+      biome: sim.biomeOf(room),
       seed: room * 13 + 5,
       time: sim.time,
       camY: _camY,
-      camX: -(viewW - LevelData.width) / 2,
+      camX: _camX,
       walls: true,
+      roomLeft: r.left,
+      wallLeft: !level.hasRoom(r.rx - 1, r.ry),
+      wallRight: !level.hasRoom(r.rx + 1, r.ry),
       plats: plats,
       decor: [for (final d in sim.decor) if (visible(d.y - 30, 30)) d],
       splats: sim.splats,

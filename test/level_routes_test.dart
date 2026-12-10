@@ -19,10 +19,11 @@ bool _standable(Body b) =>
     b.code == TileCode.pattern;
 
 /// Row label for messages, e.g. "room 1 row 7 cols 8-10".
-String describe(Body b) {
+String describe(LevelData level, Body b) {
   final room = b.def.room;
-  final row = ((b.top - LevelData.roomTop(room)) / LevelData.cell).round();
-  final c0 = (b.def.x / LevelData.cell).round();
+  final rm = level.rooms[room];
+  final row = ((b.top - rm.top) / LevelData.cell).round();
+  final c0 = ((b.def.x - rm.left) / LevelData.cell).round();
   final c1 = c0 + (b.def.w / LevelData.cell).round() - 1;
   return 'room $room row $row cols $c0-$c1 (${b.code.code})';
 }
@@ -46,6 +47,8 @@ String describe(Body b) {
   var finished = false;
   while (queue.isNotEmpty && !finished) {
     final from = queue.removeLast();
+    // ignore: avoid_print
+    if (const bool.fromEnvironment('DEBUG_SOLVER')) print('expand ${describe(level, from)}');
     // Half Gone: after one half drops you can still stand on the other.
     final halves = from.code == TileCode.halfGone ? const [false, true] : const [null];
     for (final keepRight in halves) {
@@ -110,7 +113,7 @@ void main() {
     test('${f.uri.pathSegments.last} can be finished', () {
       final level = LevelData.fromJson(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
       final (seen, finished) = solve(level);
-      expect(finished, isTrue, reason: 'finish not reachable. Reached:\n${seen.map(describe).join('\n')}');
+      expect(finished, isTrue, reason: 'finish not reachable. Reached:\n${seen.map((b) => describe(level, b)).join('\n')}');
     });
   }
 }

@@ -247,6 +247,10 @@ class GameWorld {
 
   late Marker spawn;
   int checkpointIndex = -1;
+  final Set<int> _visited = {};
+
+  /// The room the hero is in (or was last in).
+  int room = 0;
   final Set<TileCode> discovered = {};
 
   double time = 0;
@@ -341,6 +345,7 @@ class GameWorld {
       ..charge = 0
       ..apexY = spawn.y
       ..on = null;
+    room = spawn.room;
     dead = false;
     deadFor = 0;
     deathShown = false;
@@ -357,6 +362,7 @@ class GameWorld {
   void restart() {
     spawn = level.start;
     checkpointIndex = -1;
+    _visited.clear();
     _marks.clear();
     _corpses.clear();
     _gibs.clear();
@@ -457,8 +463,12 @@ class GameWorld {
     if (gMul < 1 && !h.grounded) _blame ??= DeathCause.gravity;
     h.vy = math.min(Phys.maxFall, h.vy + Phys.gravity * gMul * dt);
 
+    final r0 = level.roomIndexAt(h.x, h.y - Phys.height / 2);
+    if (r0 >= 0) room = r0;
     _moveX(dt);
     _moveY(dt);
+    final ri = level.roomIndexAt(h.x, h.y - Phys.height / 2);
+    if (ri >= 0) room = ri;
     if (dead) return;
 
     if (!h.grounded) h.apexY = math.min(h.apexY, h.y);
@@ -471,7 +481,10 @@ class GameWorld {
     if (dead) return;
     _checkMarkers();
 
-    if (h.y > LevelData.roomHeight + 90) _die(_blame ?? DeathCause.fell, fall: h.y - h.apexY);
+    // Falling out of the bottom of the map is fatal.
+    if (level.roomIndexAt(h.x, h.y - Phys.height / 2) < 0 && h.y > level.rooms[room].bottom + 90) {
+      _die(_blame ?? DeathCause.fell, fall: h.y - h.apexY);
+    }
   }
 
   bool _overlapsX(double l, double r) => hero.x + Phys.halfWidth > l && hero.x - Phys.halfWidth < r;
@@ -481,12 +494,13 @@ class GameWorld {
     if (h.vx == 0) return;
     h.x += h.vx * dt;
     var hit = false;
-    const w = LevelData.width;
-    if (h.x - Phys.halfWidth < 0) {
-      h.x = Phys.halfWidth;
+    // The edges of the map are walls; between neighbouring rooms you pass through.
+    final r = level.rooms[room];
+    if (h.x - Phys.halfWidth < r.left && !level.hasRoom(r.rx - 1, r.ry)) {
+      h.x = r.left + Phys.halfWidth;
       hit = true;
-    } else if (h.x + Phys.halfWidth > w) {
-      h.x = w - Phys.halfWidth;
+    } else if (h.x + Phys.halfWidth > r.right && !level.hasRoom(r.rx + 1, r.ry)) {
+      h.x = r.right - Phys.halfWidth;
       hit = true;
     }
     for (final b in bodies) {
@@ -960,7 +974,8 @@ class GameWorld {
       if (dx > trigger || dy < -4 || dy > 50) continue;
       // Slide away from the hero, or the other way if there is no room.
       final away = h.x < l + b.def.w / 2 ? 1 : -1;
-      double target(int d) => (d * (b.def.w + 8)).clamp(-b.def.x, LevelData.width - b.def.x - b.def.w);
+      final rm = level.rooms[b.def.room];
+      double target(int d) => (d * (b.def.w + 8)).clamp(rm.left - b.def.x, rm.right - b.def.x - b.def.w);
       var t = target(away);
       if (t.abs() < b.def.w * 0.7) {
         final other = target(-away);
@@ -994,9 +1009,10 @@ class GameWorld {
     bool touching(Marker m, double reach) => (h.x - m.x).abs() < reach && h.y <= m.y + 1 && h.y >= m.y - 34;
 
     for (var i = 0; i < checkpoints.length; i++) {
-      if (i <= checkpointIndex || !h.grounded) continue;
+      if (_visited.contains(i) || !h.grounded) continue;
       if (touching(checkpoints[i], 10)) {
         checkpointIndex = i;
+        _visited.add(i);
         spawn = checkpoints[i];
         banner = 'CHECKPOINT';
         bannerFor = 1.2;
@@ -1051,7 +1067,7 @@ class GameWorld {
     }
     // Leave the body (unless it fell into the void).
     _corpses.clear();
-    if (h.y < LevelData.roomHeight + 40) _corpses.add(_Corpse(h.x, h.y, h.facing));
+    if (h.y < level.rooms[room].bottom + 40) _corpses.add(_Corpse(h.x, h.y, h.facing));
     for (final b in bodies) {
       if (b.deadly != null && b.view.spikes > 0.5 && _overlapsX(b.left, b.left + b.def.w)) b.view.bloody = true;
     }
@@ -1086,7 +1102,7 @@ class GameWorld {
       final prev = c.y;
       c.vy = math.min(500, c.vy + 700 * dt);
       c.y += c.vy * dt;
-      if (c.y > LevelData.roomHeight + 200) {
+      if (c.y > level.mapBottom + 200) {
         c.resting = true;
         continue;
       }
@@ -1111,9 +1127,9 @@ class GameWorld {
       g.vy = math.min(500, g.vy + 700 * dt);
       g.x += g.vx * dt;
       g.y += g.vy * dt;
-      if (g.x < 0 || g.x > LevelData.width - g.size) {
+      if (g.x < level.mapLeft || g.x > level.mapRight - g.size) {
         g.vx = -g.vx * 0.4;
-        g.x = g.x.clamp(0, LevelData.width - g.size);
+        g.x = g.x.clamp(level.mapLeft, level.mapRight - g.size);
       }
       if (g.vy <= 0) continue;
       for (final b in bodies) {
@@ -1160,7 +1176,7 @@ class GameWorld {
     return HeroView(h.x, h.y, pose: pose, facing: h.facing, charge: h.charge);
   }
 
-  Biome biomeAt(double y) => biomeNamed(level.rooms[level.roomAt(y)].biome);
+  Biome biomeOf(int roomIndex) => biomeNamed(level.rooms[roomIndex].biome);
 
   static Biome biomeNamed(String name) => switch (name) {
         'ruins' || 'blue' => Biome.ruins,

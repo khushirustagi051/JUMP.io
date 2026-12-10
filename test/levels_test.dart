@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jump/game/level/level_data.dart';
 
-const _biomes = {'meadow', 'ruins', 'depths'};
+const _biomes = {'kingdom', 'blue', 'depths', 'meadow', 'ruins'};
 const _solid = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
 void main() {
@@ -55,21 +55,29 @@ void main() {
       });
 
       test('one start, one finish, and every marker stands on something', () {
-        final rooms = (level['rooms'] as List).cast<Map>();
-        // One tall grid, top first, plus an empty row under the bottom room.
-        final grid = <String>[
-          for (final r in rooms.reversed) ...(r['grid'] as List).cast<String>(),
-          '.' * LevelData.cols,
-        ];
+        final data = LevelData.fromJson(level);
+        String? cellAt(int roomIndex, int row, int col) {
+          final r = data.rooms[roomIndex];
+          if (row < LevelData.rows) return r.grid[row][col];
+          // The row below the bottom of a room is the top of the room under it.
+          for (final o in data.rooms) {
+            if (o.rx == r.rx && o.ry == r.ry - 1) return o.grid[0][col];
+          }
+          return null;
+        }
+
         var starts = 0, finishes = 0;
-        for (var g = 0; g < grid.length - 1; g++) {
-          for (var c = 0; c < LevelData.cols; c++) {
-            final ch = grid[g][c];
-            if (ch == 'P') starts++;
-            if (ch == 'E') finishes++;
-            if ('PKEF'.contains(ch)) {
-              expect(_solid.contains(grid[g + 1][c]) && grid[g + 1][c] != '^', isTrue,
-                  reason: 'marker $ch at grid row $g col $c needs a platform directly below it');
+        for (var i = 0; i < data.rooms.length; i++) {
+          for (var g = 0; g < LevelData.rows; g++) {
+            for (var c = 0; c < LevelData.cols; c++) {
+              final ch = data.rooms[i].grid[g][c];
+              if (ch == 'P') starts++;
+              if (ch == 'E') finishes++;
+              if ('PKEF'.contains(ch)) {
+                final below = cellAt(i, g + 1, c);
+                expect(below != null && _solid.contains(below) && below != '^', isTrue,
+                    reason: 'marker $ch in room $i row $g col $c needs a platform directly below it');
+              }
             }
           }
         }
@@ -77,9 +85,22 @@ void main() {
         expect(finishes, 1, reason: 'exactly one E');
       });
 
-      test('parses', () {
+      test('rooms do not overlap and are all connected', () {
         final data = LevelData.fromJson(level);
-        expect(data.start.y, greaterThan(data.finish.y), reason: 'the finish must be above the start');
+        final at = {for (final r in data.rooms) (r.rx, r.ry)};
+        expect(at.length, data.rooms.length, reason: 'two rooms share a position');
+        final seen = {at.first};
+        final todo = [at.first];
+        while (todo.isNotEmpty) {
+          final (x, y) = todo.removeLast();
+          for (final n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) {
+            if (at.contains(n) && seen.add(n)) todo.add(n);
+          }
+        }
+        expect(seen.length, at.length, reason: 'every room must touch another');
+      });
+      test('parses', () {
+        LevelData.fromJson(level);
       });
     });
   }

@@ -95,6 +95,9 @@ class SideScene {
     this.camY = 0,
     this.walls = false,
     this.corpses = const [],
+    this.roomLeft = 0,
+    this.wallLeft = true,
+    this.wallRight = true,
   });
 
   final Biome biome;
@@ -133,4 +136,9 @@ class SideScene {
 
   /// Bodies left by earlier deaths: (x, bottom y, facing).
   final List<(double, double, int)> corpses;
+
+  /// World x of the current room's left edge, and which sides are the edge
+  /// of the map (walls) rather than a way into the next room.
+  final double roomLeft;
+  final bool wallLeft, wallRight;
 }
