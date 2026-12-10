@@ -30,7 +30,7 @@ void main() {
     }
   });
 
-  test('every tile code has journal info', () {
+  test('every tile code has info', () {
     for (final t in TileCode.values) {
       expect(tileInfo[t], isNotNull, reason: '$t has no TileInfo');
     }

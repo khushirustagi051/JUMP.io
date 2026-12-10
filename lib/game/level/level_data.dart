@@ -1,143 +1,230 @@
-import 'dart:convert';
-import 'dart:ui' show Color;
-
-import 'package:flutter/services.dart' show AssetBundle, rootBundle;
-
 import '../../contracts/game_contract.dart';
 
-/// One entry of a level's "lanes" list (docs/LEVEL_FORMAT.md).
-class LaneEntry {
-  const LaneEntry({
-    required this.lane,
-    required this.from,
-    required this.to,
-    required this.pattern,
-    this.offset = 0,
-    this.reverse = false,
-  });
+/// Kinds of marker cell in a level grid.
+enum MarkerKind { start, checkpoint, finish, fakeFinish }
 
-  factory LaneEntry.fromJson(Map<String, dynamic> j) => LaneEntry(
-        lane: j['lane'] as int,
-        from: j['from'] as int,
-        to: j['to'] as int,
-        pattern: j['pattern'] as String,
-        offset: (j['offset'] as int?) ?? 0,
-        reverse: (j['reverse'] as bool?) ?? false,
-      );
-
-  final int lane;
-  final int from;
-  final int to;
-  final String pattern;
-  final int offset;
-  final bool reverse;
+/// A platform as written in the level file, in world pixels.
+/// World y grows downwards; room 0 (the bottom room) spans y 0..300.
+class PlatDef {
+  const PlatDef(this.x, this.y, this.w, this.h, this.code, this.room);
+  final double x, y, w, h;
+  final TileCode code;
+  final int room;
 }
 
-/// A parsed level file. See docs/LEVEL_FORMAT.md.
+/// A start, checkpoint or finish. (x, y) is the bottom centre of the cell,
+/// which is where the player stands.
+class Marker {
+  const Marker(this.kind, this.x, this.y, this.room);
+  final MarkerKind kind;
+  final double x, y;
+  final int room;
+}
+
+/// A rectangle of low gravity.
+class Zone {
+  const Zone(this.x, this.y, this.w, this.h);
+  final double x, y, w, h;
+  bool contains(double px, double py) => px >= x && px < x + w && py >= y && py < y + h;
+}
+
+/// One screen of the level.
+class RoomDef {
+  const RoomDef(this.biome, this.grid);
+
+  /// "meadow", "ruins" or "depths".
+  final String biome;
+
+  /// [LevelData.rows] strings of [LevelData.cols] characters, top row first.
+  final List<String> grid;
+}
+
+/// A parsed level file (docs/LEVEL_FORMAT.md).
 class LevelData {
-  const LevelData({
+  LevelData._({
     required this.id,
     required this.name,
-    required this.speed,
-    required this.gravity,
-    required this.finishRow,
     required this.minTimeMs,
     required this.parTimeMs,
     required this.deathTarget,
-    required this.palette,
-    required this.patterns,
-    required this.lanes,
-    required this.rows,
-    required this.checkpoints,
+    required this.rooms,
     required this.params,
+    required this.plats,
+    required this.markers,
+    required this.zones,
   });
 
-  factory LevelData.fromJson(Map<String, dynamic> j) {
-    final patterns = <String, List<TileCode>>{};
-    (j['patterns'] as Map<String, dynamic>).forEach((k, v) {
-      patterns[k] = [for (final c in v as List) TileCode.fromCode(c as String)];
-    });
-    final rows = <int, List<TileCode>>{};
-    ((j['rows'] as Map<String, dynamic>?) ?? const {}).forEach((k, v) {
-      final parts = (v as String).trim().split(RegExp(r'\s+'));
-      if (parts.length != 3) {
-        throw FormatException('Row $k must have 3 codes, got "$v"');
-      }
-      rows[int.parse(k)] = [for (final c in parts) TileCode.fromCode(c)];
-    });
-    final params = <TileCode, Map<String, Object?>>{};
-    ((j['params'] as Map<String, dynamic>?) ?? const {}).forEach((k, v) {
-      params[TileCode.fromCode(k)] = Map<String, Object?>.from(v as Map);
-    });
-    final lanes = [
-      for (final e in (j['lanes'] as List? ?? const []))
-        LaneEntry.fromJson(e as Map<String, dynamic>),
-    ];
-    for (final e in lanes) {
-      if (!patterns.containsKey(e.pattern)) {
-        throw FormatException('Lane entry uses unknown pattern "${e.pattern}"');
-      }
-    }
-    final palette = [
-      for (final c in j['palette'] as List) _parseColor(c as String),
-    ];
-    if (palette.length < 4) {
-      throw const FormatException('A palette needs at least 4 colours');
-    }
-    return LevelData(
-      id: j['id'] as String,
-      name: j['name'] as String,
-      speed: (j['speed'] as num).toDouble(),
-      gravity: ((j['gravity'] as num?) ?? 1).toDouble(),
-      finishRow: j['finishRow'] as int,
-      minTimeMs: j['minTimeMs'] as int,
-      parTimeMs: j['parTimeMs'] as int,
-      deathTarget: j['deathTarget'] as int,
-      palette: palette,
-      patterns: patterns,
-      lanes: lanes,
-      rows: rows,
-      checkpoints: [for (final c in (j['checkpoints'] as List? ?? const [])) c as int],
-      params: params,
-    );
-  }
+  static const int cols = 12;
+  static const int rows = 20;
+  static const double cell = 15;
+  static const double width = cols * cell;
+  static const double roomHeight = rows * cell;
 
-  /// Loads `assets/levels/<id>.json`.
-  static Future<LevelData> load(String id, {AssetBundle? bundle}) async {
-    final text = await (bundle ?? rootBundle).loadString('assets/levels/$id.json');
-    return LevelData.fromJson(jsonDecode(text) as Map<String, dynamic>);
-  }
+  /// Thickness of a normal platform (the rest of its cell is air).
+  static const double platThickness = 10;
 
   final String id;
   final String name;
-
-  /// Rows per second as written in the file (scaled by the game).
-  final double speed;
-  final double gravity;
-  final int finishRow;
   final int minTimeMs;
   final int parTimeMs;
   final int deathTarget;
-  final List<Color> palette;
-  final Map<String, List<TileCode>> patterns;
-  final List<LaneEntry> lanes;
-  final Map<int, List<TileCode>> rows;
-  final List<int> checkpoints;
-  final Map<TileCode, Map<String, Object?>> params;
 
-  double param(TileCode code, String key, double fallback) {
-    final v = params[code]?[key];
-    return v is num ? v.toDouble() : fallback;
+  /// Bottom room first.
+  final List<RoomDef> rooms;
+  final Map<String, Map<String, num>> params;
+
+  final List<PlatDef> plats;
+  final List<Marker> markers;
+  final List<Zone> zones;
+
+  /// Top edge (world y) of room [i]. Room 0 is the bottom room.
+  static double roomTop(int i) => -i * roomHeight;
+
+  /// The room containing world y.
+  int roomAt(double y) {
+    final i = (-y / roomHeight).ceil();
+    return i.clamp(0, rooms.length - 1);
   }
 
-  String paramString(TileCode code, String key, String fallback) {
-    final v = params[code]?[key];
-    return v is String ? v : fallback;
-  }
+  Marker get start => markers.firstWhere((m) => m.kind == MarkerKind.start);
+  Marker get finish => markers.firstWhere((m) => m.kind == MarkerKind.finish);
 
-  static Color _parseColor(String hex) {
-    final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex);
-    if (m == null) throw FormatException('Bad colour "$hex"');
-    return Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
+  /// Checkpoints, lowest first.
+  List<Marker> get checkpoints => markers.where((m) => m.kind == MarkerKind.checkpoint).toList()
+    ..sort((a, b) => b.y.compareTo(a.y));
+
+  num param(String code, String key, num fallback) => params[code]?[key] ?? fallback;
+
+  static const _platCodes = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^'};
+  static const _markerCodes = {
+    'P': MarkerKind.start,
+    'K': MarkerKind.checkpoint,
+    'E': MarkerKind.finish,
+    'F': MarkerKind.fakeFinish,
+  };
+
+  /// Every character allowed in a grid.
+  static const allowed = {'.', 'G', ..._platCodes, 'P', 'K', 'E', 'F'};
+
+  factory LevelData.fromJson(Map<String, dynamic> j) {
+    final roomList = (j['rooms'] as List).cast<Map<String, dynamic>>();
+    final defaultBiome = (j['biome'] as String?) ?? 'meadow';
+    final rooms = [
+      for (final r in roomList)
+        RoomDef((r['biome'] as String?) ?? defaultBiome, (r['grid'] as List).cast<String>()),
+    ];
+    final params = <String, Map<String, num>>{};
+    ((j['params'] as Map?) ?? const {}).forEach((k, v) {
+      params[k as String] = (v as Map).map((a, b) => MapEntry(a as String, b as num));
+    });
+
+    // One tall grid, top row of the top room first.
+    final total = rooms.length * rows;
+    final top = roomTop(rooms.length - 1);
+    final grid = <String>[];
+    for (var i = rooms.length - 1; i >= 0; i--) {
+      grid.addAll(rooms[i].grid.map((s) => s.padRight(cols, '.').substring(0, cols)));
+    }
+    int roomOfRow(int g) => rooms.length - 1 - g ~/ rows;
+    double yOfRow(int g) => top + g * cell;
+
+    // Horizontal runs of the same platform character.
+    final runs = <(int row, int c0, int c1, String ch)>[];
+    for (var g = 0; g < total; g++) {
+      final line = grid[g];
+      var c = 0;
+      while (c < cols) {
+        final ch = line[c];
+        if (!_platCodes.contains(ch)) {
+          c++;
+          continue;
+        }
+        var e = c;
+        while (e + 1 < cols && line[e + 1] == ch) {
+          e++;
+        }
+        runs.add((g, c, e, ch));
+        c = e + 1;
+      }
+    }
+
+    // Walls stack: merge identical '#' runs in consecutive rows.
+    final plats = <PlatDef>[];
+    final used = List<bool>.filled(runs.length, false);
+    for (var i = 0; i < runs.length; i++) {
+      if (used[i]) continue;
+      final (g, c0, c1, ch) = runs[i];
+      var h = platThickness;
+      if (ch == '#') {
+        var bottom = g;
+        for (var k = i + 1; k < runs.length; k++) {
+          final (g2, a, b, ch2) = runs[k];
+          if (g2 > bottom + 1) break;
+          if (!used[k] && g2 == bottom + 1 && a == c0 && b == c1 && ch2 == '#') {
+            used[k] = true;
+            bottom = g2;
+          }
+        }
+        h = (bottom - g + 1) * cell;
+      } else if (g == total - 1) {
+        h = 30; // the very bottom row is solid ground
+      }
+      plats.add(PlatDef(c0 * cell, yOfRow(g), (c1 - c0 + 1) * cell, h, TileCode.fromCode(ch)!, roomOfRow(g)));
+    }
+
+    // Markers stand on the bottom of their cell.
+    final markers = <Marker>[];
+    for (var g = 0; g < total; g++) {
+      for (var c = 0; c < cols; c++) {
+        final kind = _markerCodes[grid[g][c]];
+        if (kind != null) markers.add(Marker(kind, c * cell + cell / 2, yOfRow(g) + cell, roomOfRow(g)));
+      }
+    }
+
+    // Gravity zones: horizontal runs of G, merged downwards.
+    final zones = <Zone>[];
+    final zoneRuns = <(int, int, int)>[];
+    for (var g = 0; g < total; g++) {
+      var c = 0;
+      while (c < cols) {
+        if (grid[g][c] != 'G') {
+          c++;
+          continue;
+        }
+        var e = c;
+        while (e + 1 < cols && grid[g][e + 1] == 'G') {
+          e++;
+        }
+        zoneRuns.add((g, c, e));
+        c = e + 1;
+      }
+    }
+    final zUsed = List<bool>.filled(zoneRuns.length, false);
+    for (var i = 0; i < zoneRuns.length; i++) {
+      if (zUsed[i]) continue;
+      final (g, c0, c1) = zoneRuns[i];
+      var bottom = g;
+      for (var k = i + 1; k < zoneRuns.length; k++) {
+        final (g2, a, b) = zoneRuns[k];
+        if (!zUsed[k] && g2 == bottom + 1 && a == c0 && b == c1) {
+          zUsed[k] = true;
+          bottom = g2;
+        }
+      }
+      zones.add(Zone(c0 * cell, yOfRow(g), (c1 - c0 + 1) * cell, (bottom - g + 1) * cell));
+    }
+
+    return LevelData._(
+      id: j['id'] as String,
+      name: j['name'] as String,
+      minTimeMs: j['minTimeMs'] as int,
+      parTimeMs: j['parTimeMs'] as int,
+      deathTarget: j['deathTarget'] as int,
+      rooms: rooms,
+      params: params,
+      plats: plats,
+      markers: markers,
+      zones: zones,
+    );
   }
 }

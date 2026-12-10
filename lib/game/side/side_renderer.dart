@@ -26,12 +26,17 @@ class SideRenderer {
     return (width * screen.height / screen.width).round().clamp(300, 440);
   }
 
-  void render(Canvas canvas, ui.Size screen, SideScene scene) {
+  void render(Canvas canvas, ui.Size screen, SideScene scene, {double shakeX = 0, double shakeY = 0}) {
     final h = heightFor(screen);
     final img = renderImage(scene, h);
     final scale = math.min(screen.width / width, screen.height / h);
     final dw = width * scale, dh = h * scale;
-    final dst = Rect.fromLTWH((screen.width - dw) / 2, (screen.height - dh) / 2, dw, dh);
+    final dst = Rect.fromLTWH(
+      (screen.width - dw) / 2 + (shakeX * scale).roundToDouble(),
+      (screen.height - dh) / 2 + (shakeY * scale).roundToDouble(),
+      dw,
+      dh,
+    );
     canvas.drawRect(Offset.zero & screen, Paint()..color = scene.biome.fg);
     canvas.drawImageRect(img, Rect.fromLTWH(0, 0, width.toDouble(), h.toDouble()), dst, _blit);
     _last?.dispose();
@@ -57,6 +62,9 @@ class SideRenderer {
     final g = Px(c);
     final b = s.biome;
     Backdrop.draw(g, b, w, h, s.time, s.seed);
+    final cam = s.camY.roundToDouble();
+    c.save();
+    c.translate(0, -cam);
     for (final z in s.gravityZones) {
       Props.gravityZone(g, b, z, s.time);
     }
@@ -71,11 +79,15 @@ class SideRenderer {
     }
     final flag = s.fakeFinish;
     if (flag != null) Props.finishFlag(g, b, flag.$1, flag.$2, s.time);
+    for (final f in s.flags) {
+      Props.finishFlag(g, b, f.$1, f.$2, s.time);
+    }
     final hero = s.hero;
     if (hero != null) HeroArt.draw(g, hero, s.time);
     for (final gib in s.gibs) {
       Props.gib(g, gib);
     }
+    c.restore();
     Backdrop.particles(g, b, w, h, s.time, s.seed);
     Backdrop.foreground(g, b, w, h, s.seed);
     final banner = s.banner;

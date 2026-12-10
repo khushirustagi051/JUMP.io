@@ -5,17 +5,19 @@
 import 'package:flame_audio/flame_audio.dart';
 
 enum Sfx {
+  charge,
   jump,
   land,
-  laneChange,
+  bump,
+  crumble,
   trap,
-  death,
+  splat,
   checkpoint,
   fakeFinish,
   levelComplete,
   uiTap;
 
-  /// e.g. assets/audio/sfx/laneChange.wav
+  /// e.g. assets/audio/sfx/levelComplete.wav
   String get file => 'sfx/$name.wav';
 }
 
@@ -32,6 +34,8 @@ abstract final class GameAudio {
   static double sfxVolume = 1.0;
   static double musicVolume = 0.6;
 
+  static Music? _current;
+
   static Future<void> play(Sfx sfx) async {
     if (sfxVolume <= 0) return;
     try {
@@ -42,7 +46,8 @@ abstract final class GameAudio {
   }
 
   static Future<void> playMusic(Music music) async {
-    if (musicVolume <= 0) return;
+    if (musicVolume <= 0 || _current == music) return;
+    _current = music;
     try {
       await FlameAudio.bgm.play(music.file, volume: musicVolume);
     } catch (_) {
@@ -51,6 +56,7 @@ abstract final class GameAudio {
   }
 
   static Future<void> stopMusic() async {
+    _current = null;
     try {
       await FlameAudio.bgm.stop();
     } catch (_) {}

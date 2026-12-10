@@ -30,6 +30,10 @@ abstract final class Props {
       c.restore();
       return;
     }
+    if (p.trap == TileCode.wall) {
+      _stone(g, b, p.x.roundToDouble(), p.y.roundToDouble(), p.w, p.h, Rng(p.seed * 7 + 3));
+      return;
+    }
     if (p.trap == TileCode.betrayal && p.slide != 0) _speedLines(g, b, p);
     final crumbling = p.crumble > 0 &&
         (p.trap == TileCode.fakeConfidence || p.trap == TileCode.halfGone);
@@ -203,16 +207,19 @@ abstract final class Props {
     final half = p.trap == TileCode.halfGone;
     final pieces = half ? 3 : 5;
     final solidW = half ? p.w / 2 : 0.0;
+    // Where the falling part starts, and where the part that stays starts.
+    final fallX = half && p.keepRight ? p.x : p.x + solidW;
+    final keepX = half && p.keepRight ? p.x + p.w / 2 : p.x - 2;
     if (half) {
       c.save();
-      c.clipRect(Rect.fromLTWH(p.x - 2, p.y - 8, solidW + 2, p.h + 30));
+      c.clipRect(Rect.fromLTWH(keepX, p.y - 8, solidW + 2, p.h + 30));
       _body(g, b, p, time);
       c.restore();
     }
     final pw = (p.w - solidW) / pieces;
     final rng = Rng(p.seed + 99);
     for (var i = 0; i < pieces; i++) {
-      final px = p.x + solidW + i * pw;
+      final px = fallX + i * pw;
       final drop = p.crumble * (10 + rng.range(0, 26)) * (0.6 + (i % 2) * 0.6);
       final shift = p.crumble * rng.range(-3, 3);
       c.save();
@@ -225,7 +232,7 @@ abstract final class Props {
     }
     // Dust and debris.
     for (var i = 0; i < 14; i++) {
-      final dx = p.x + solidW + rng.range(0, p.w - solidW);
+      final dx = fallX + rng.range(0, p.w - solidW);
       final dy = p.y + p.h + p.crumble * rng.range(4, 40);
       g.rect(dx, dy, rng.chance(0.3) ? 2 : 1, 1, rng.chance(0.5) ? b.bodyDark : b.bodyLight);
     }

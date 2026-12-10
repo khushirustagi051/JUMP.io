@@ -1,14 +1,22 @@
-// PLACEHOLDER, OWNED BY PERSON A, who replaces this whole file on feat/game.
-//
-// It already has the real constructor and implements JumpGameApi, so the app
-// (Person B) can build screens and overlays against it before the real game
-// exists. Keep the constructor and JumpGameApi when replacing it.
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
+import '../contracts/audio.dart';
 import '../contracts/game_contract.dart';
+import 'level/level_data.dart';
+import 'side/scene.dart';
+import 'side/side_renderer.dart';
+import 'world/world.dart';
 
-class JumpGame extends FlameGame implements JumpGameApi {
+/// The game: loads a level, runs [GameWorld] at a fixed 120 Hz and draws it
+/// with [SideRenderer]. Menus and overlays are Flutter widgets in the app.
+class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
   JumpGame({
     required this.levelId,
     required this.settings,
@@ -20,56 +28,283 @@ class JumpGame extends FlameGame implements JumpGameApi {
   final GameSettings settings;
   final GameCallbacks callbacks;
 
+  static const double _step = 1 / 120;
+
+  late final LevelData level;
+  late final GameWorld sim;
+  final SideRenderer _renderer = SideRenderer();
+  bool _loaded = false;
+
+  double _acc = 0;
+  double _elapsed = 0;
+  double _camY = 0;
+  bool _camSnap = true;
+  double _shake = 0;
+  double _finishDelay = -1;
+  final math.Random _rng = math.Random(7);
+
   final _deaths = ValueNotifier<int>(0);
   final _elapsedMs = ValueNotifier<int>(0);
+  final _heightM = ValueNotifier<int>(0);
   final _progress = ValueNotifier<double>(0);
+  final _zone = ValueNotifier<String>('');
   final _lastDeathCause = ValueNotifier<DeathCause?>(null);
-  double _elapsedExact = 0;
+  final _charging = ValueNotifier<bool>(false);
+  RunResult? _result;
+  List<double> _marks = const [];
 
   @override
   ValueListenable<int> get deaths => _deaths;
   @override
   ValueListenable<int> get elapsedMs => _elapsedMs;
   @override
+  ValueListenable<int> get heightM => _heightM;
+  @override
   ValueListenable<double> get progress => _progress;
   @override
-  List<double> get checkpointMarks => const [0.33, 0.66];
+  List<double> get checkpointMarks => _marks;
+  @override
+  ValueListenable<String> get zoneName => _zone;
   @override
   ValueListenable<DeathCause?> get lastDeathCause => _lastDeathCause;
   @override
-  RunResult? get result => null;
+  double get lastFallScreens => _loaded ? sim.fallScreens : 0;
+  @override
+  ValueListenable<bool> get charging => _charging;
+  @override
+  RunResult? get result => _result;
+
+  @override
+  Future<void> onLoad() async {
+    final json = await rootBundle.loadString('assets/levels/$levelId.json');
+    level = LevelData.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    sim = GameWorld(level)
+      ..onSfx = GameAudio.play
+      ..onDie = _onDie
+      ..onDeathShown = _onDeathShown
+      ..onCheckpoint = _onCheckpoint
+      ..onFinish = _onFinish
+      ..onTrap = _onTrap
+      ..onLand = _onLand;
+    final span = level.start.y - level.finish.y;
+    _marks = [for (final c in level.checkpoints) ((level.start.y - c.y) / span).clamp(0.0, 1.0)];
+    _loaded = true;
+    overlays.add(GameOverlays.hud);
+    overlays.add(GameOverlays.controls);
+    GameAudio.playMusic(Music.level);
+  }
+
+  // ------------------------------------------------------------ events
+
+  void _onDie(DeathCause cause) {
+    _deaths.value++;
+    if (settings.screenShakeEnabled) _shake = 0.3;
+    if (settings.hapticsEnabled) HapticFeedback.heavyImpact();
+  }
+
+  void _onDeathShown() {
+    final cause = sim.deathCause ?? DeathCause.fell;
+    _lastDeathCause.value = cause;
+    callbacks.onDeath?.call(cause, _deaths.value);
+    overlays.add(GameOverlays.death);
+  }
+
+  void _onCheckpoint(int i) {
+    callbacks.onCheckpoint?.call(i);
+  }
+
+  void _onTrap(TileCode t) {
+    callbacks.onTrapDiscovered?.call(t);
+  }
+
+  void _onLand(double fall) {
+    if (fall > 40 && settings.hapticsEnabled) HapticFeedback.lightImpact();
+  }
+
+  void _onFinish() {
+    _result = RunResult(
+      levelId: levelId,
+      timeMs: _elapsed.round(),
+      deaths: _deaths.value,
+      checkpointsUsed: sim.checkpointIndex + 1,
+    );
+    _finishDelay = 1.4;
+  }
+
+  // -------------------------------------------------------------- loop
 
   @override
   void update(double dt) {
     super.update(dt);
-    _elapsedExact += dt * 1000;
-    _elapsedMs.value = _elapsedExact.round();
+    if (!_loaded) return;
+    dt = math.min(dt, 0.1);
+    _acc += dt;
+    while (_acc >= _step) {
+      sim.step(_step);
+      _acc -= _step;
+    }
+    if (!sim.finished) _elapsed += dt * 1000;
+    if (_finishDelay > 0) {
+      _finishDelay -= dt;
+      if (_finishDelay <= 0) {
+        overlays.remove(GameOverlays.controls);
+        overlays.add(GameOverlays.levelComplete);
+        callbacks.onLevelComplete?.call(_result!);
+      }
+    }
+    if (_shake > 0) _shake -= dt;
+
+    final h = sim.hero;
+    _elapsedMs.value = _elapsed.round();
+    _heightM.value = math.max(0, ((level.start.y - h.y) / LevelData.cell).round());
+    _progress.value = ((level.start.y - h.y) / (level.start.y - level.finish.y)).clamp(0.0, 1.0);
+    _charging.value = h.charging;
+
+    // Camera: frame the room the hero is in, Jump King style, with a quick ease.
+    final viewH = SideRenderer.heightFor(size.toSize());
+    final room = level.roomAt(h.y - Phys.height / 2);
+    final target = LevelData.roomTop(room) - (viewH - LevelData.roomHeight) / 2;
+    if (_camSnap) {
+      _camY = target;
+      _camSnap = false;
+    } else {
+      final d = target - _camY;
+      _camY = d.abs() < 0.5 ? target : _camY + d * math.min(1, dt * 16);
+    }
+    _zone.value = sim.biomeAt(_camY + viewH / 2).name.toUpperCase();
   }
 
   @override
-  void pauseGame() => pauseEngine();
+  void render(Canvas canvas) {
+    super.render(canvas);
+    if (!_loaded) return;
+    final screen = size.toSize();
+    final viewH = SideRenderer.heightFor(screen);
+    final top = _camY - 50, bottom = _camY + viewH + 50;
+    bool visible(double y, double h) => y + h > top && y < bottom;
+
+    final plats = <Plat>[];
+    for (final b in sim.bodies) {
+      if (!visible(b.top, b.def.h + 40)) continue;
+      if (!b.solid && b.view.crumble >= 1 && b.code != TileCode.halfGone) continue;
+      plats.add(b.view);
+    }
+    final midY = _camY + viewH / 2;
+    final room = level.roomAt(midY);
+    final scene = SideScene(
+      biome: sim.biomeAt(midY),
+      seed: room * 13 + 5,
+      time: sim.time,
+      camY: _camY,
+      plats: plats,
+      decor: [for (final d in sim.decor) if (visible(d.y - 30, 30)) d],
+      splats: sim.splats,
+      gibs: sim.gibViews(),
+      hero: sim.heroView(),
+      banner: sim.banner,
+      gravityZones: [for (final z in level.zones) (z.x, z.y, z.w, z.h)],
+      flags: [
+        for (final f in sim.fakeFlags)
+          if (f.state < 2) (f.marker.x - 1, f.marker.y),
+        (level.finish.x - 1, level.finish.y),
+      ],
+    );
+    final s = _shake > 0 ? 2.0 : 0.0;
+    _renderer.render(
+      canvas,
+      screen,
+      scene,
+      shakeX: s == 0 ? 0 : (_rng.nextInt(5) - 2).toDouble(),
+      shakeY: s == 0 ? 0 : (_rng.nextInt(5) - 2).toDouble(),
+    );
+  }
+
   @override
-  void resumeGame() => resumeEngine();
+  void onRemove() {
+    _renderer.dispose();
+    GameAudio.stopMusic();
+    super.onRemove();
+  }
+
+  // ------------------------------------------------------------- input
+
+  @override
+  KeyEventResult onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
+    if (!_loaded) return KeyEventResult.ignored;
+    bool any(List<LogicalKeyboardKey> keys) => keys.any(keysPressed.contains);
+    setLeft(any([LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.keyA]));
+    setRight(any([LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.keyD]));
+    final jump = any([LogicalKeyboardKey.space, LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.keyW]);
+    if (jump && !sim.jumpHeld) jumpPress();
+    if (!jump && sim.jumpHeld) jumpRelease();
+    if (event is KeyDownEvent && sim.deathShown && event.logicalKey == LogicalKeyboardKey.enter) {
+      retryFromCheckpoint();
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  void setLeft(bool down) {
+    if (_loaded) sim.left = down;
+  }
+
+  @override
+  void setRight(bool down) {
+    if (_loaded) sim.right = down;
+  }
+
+  @override
+  void jumpPress() {
+    if (_loaded) sim.jumpHeld = true;
+  }
+
+  @override
+  void jumpRelease() {
+    if (_loaded) sim.jumpHeld = false;
+  }
+
+  // ----------------------------------------------------------- control
+
+  @override
+  void pauseGame() {
+    if (!_loaded || sim.finished) return;
+    sim
+      ..left = false
+      ..right = false
+      ..jumpHeld = false;
+    overlays.add(GameOverlays.pause);
+    pauseEngine();
+  }
+
+  @override
+  void resumeGame() {
+    overlays.remove(GameOverlays.pause);
+    resumeEngine();
+  }
+
+  @override
+  void retryFromCheckpoint() {
+    if (!_loaded) return;
+    sim.retry();
+    overlays.remove(GameOverlays.death);
+    _camSnap = true;
+  }
+
   @override
   void restartLevel() {
-    _elapsedExact = 0;
+    if (!_loaded) return;
+    sim.restart();
     _deaths.value = 0;
-  }
-
-  @override
-  void retryFromCheckpoint() {}
-  @override
-  void moveLeft() {}
-  @override
-  void moveRight() {}
-  @override
-  void jump() {}
-
-  /// Placeholder: counts a fake death so overlays can be tested.
-  @override
-  void slide() {
-    _deaths.value++;
-    _lastDeathCause.value = DeathCause.fell;
-    callbacks.onDeath?.call(DeathCause.fell, _deaths.value);
+    _elapsed = 0;
+    _result = null;
+    _finishDelay = -1;
+    _lastDeathCause.value = null;
+    overlays
+      ..remove(GameOverlays.death)
+      ..remove(GameOverlays.levelComplete)
+      ..remove(GameOverlays.pause)
+      ..add(GameOverlays.controls);
+    _camSnap = true;
+    resumeEngine();
   }
 }

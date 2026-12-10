@@ -8,12 +8,16 @@ class Plat {
   double x, y;
   final double w, h;
 
-  /// Trap behaviour, or null for a plain platform.
-  final TileCode? trap;
+  /// Trap behaviour, or null for a plain platform. The game may change it,
+  /// e.g. to make the floor under a Fake Finish crumble.
+  TileCode? trap;
   final int seed;
 
   /// Fake Confidence / Half Gone: 0 = intact, 1 = fully fallen apart.
   double crumble = 0;
+
+  /// Half Gone: true when the right half stays and the left half drops.
+  bool keepRight = false;
 
   /// The Betrayal: how far it has slid (px) and in which direction.
   double slide = 0;
@@ -86,6 +90,8 @@ class SideScene {
     this.banner,
     this.gravityZones = const [],
     this.fakeFinish,
+    this.flags = const [],
+    this.camY = 0,
   });
 
   final Biome biome;
@@ -107,4 +113,11 @@ class SideScene {
 
   /// Bottom-centre of a finish flag, if this room has one.
   final (double, double)? fakeFinish;
+
+  /// More finish flags (bottom-left of the pole).
+  final List<(double, double)> flags;
+
+  /// World y at the top of the screen. Everything except the backdrop,
+  /// particles, banner and vignette scrolls by this.
+  final double camY;
 }

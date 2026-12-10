@@ -1,42 +1,49 @@
 // SHARED CONTRACT between the game (lib/game), the app (lib/ui, lib/data)
 // and the content files (lib/content).
 //
-// Everyone codes against this file, so nobody has to wait for anyone else.
-// Do NOT change it on your own branch. If something is missing, agree on
-// the change in the team chat first, then one person changes it on main.
+// v2: 2D side-view climber. The level is a stack of screen-sized rooms, the
+// player walks left and right and holds JUMP to charge a jump.
 import 'package:flutter/foundation.dart';
 
-/// Tile behaviour codes used in level files (SRS section 4.3).
+/// Platform types. [code] is the character used in level grids
+/// (docs/LEVEL_FORMAT.md).
 enum TileCode {
-  safe('S'),
+  safe('='),
+  wall('#'),
   betrayal('B'),
   halfGone('H'),
   fakeConfidence('C'),
   spinCycle('R'),
   invisible('I'),
-  gravity('G'),
   delayedTroll('D'),
-  fakeFinish('F'),
-  gap('X'),
-  barrier('J'),
-  lowBar('L');
+  spikes('^'),
+
+  /// Not a platform: a column of cells where gravity is lower.
+  gravity('G'),
+
+  /// Not a platform: a finish flag that lies.
+  fakeFinish('F');
 
   const TileCode(this.code);
 
-  /// The single letter used in level JSON files.
+  /// The single character used in level grids.
   final String code;
 
-  static TileCode fromCode(String code) => values.firstWhere(
-        (t) => t.code == code,
-        orElse: () => throw FormatException('Unknown tile code "$code"'),
-      );
+  static TileCode? fromCode(String code) {
+    for (final t in values) {
+      if (t.code == code) return t;
+    }
+    return null;
+  }
+
+  /// True for the trolls (everything except plain platforms and walls).
+  bool get isTrap => this != safe && this != wall;
 }
 
-/// Why an attempt ended (SRS section 4.6). Drives the death message.
+/// Why an attempt ended. Drives the death message.
 enum DeathCause {
   fell,
-  barrier,
-  lowBar,
+  spikes,
   betrayal,
   halfGone,
   fakeConfidence,
@@ -51,23 +58,15 @@ enum DeathCause {
 @immutable
 class GameSettings {
   const GameSettings({
-    this.ghostsEnabled = true,
     this.hapticsEnabled = true,
     this.screenShakeEnabled = true,
-    this.buttonControls = false,
-    this.swipeThresholdDp = 24,
   });
 
-  final bool ghostsEnabled;
   final bool hapticsEnabled;
   final bool screenShakeEnabled;
-
-  /// Show on-screen ◀ ▲ ▼ ▶ buttons instead of swipes (FR-06).
-  final bool buttonControls;
-  final double swipeThresholdDp;
 }
 
-/// A finished level, handed to the app for saving and the leaderboard.
+/// A finished level, handed to the app for saving.
 @immutable
 class RunResult {
   const RunResult({
@@ -75,32 +74,12 @@ class RunResult {
     required this.timeMs,
     required this.deaths,
     required this.checkpointsUsed,
-    this.noCheckpoint = false,
   });
 
   final String levelId;
   final int timeMs;
   final int deaths;
   final int checkpointsUsed;
-  final bool noCheckpoint;
-}
-
-/// The player triggered a pattern slot for the first time (FR-43).
-@immutable
-class PatternDiscovery {
-  const PatternDiscovery({
-    required this.levelId,
-    required this.patternId,
-    required this.slotIndex,
-    required this.tile,
-  });
-
-  final String levelId;
-
-  /// Key from the level file's "patterns" map, e.g. "P1".
-  final String patternId;
-  final int slotIndex;
-  final TileCode tile;
 }
 
 /// Events the game reports to the app. All optional.
@@ -109,13 +88,15 @@ class GameCallbacks {
   const GameCallbacks({
     this.onDeath,
     this.onCheckpoint,
-    this.onPatternDiscovered,
+    this.onTrapDiscovered,
     this.onLevelComplete,
   });
 
   final void Function(DeathCause cause, int deathsThisRun)? onDeath;
   final void Function(int checkpointIndex)? onCheckpoint;
-  final void Function(PatternDiscovery discovery)? onPatternDiscovered;
+
+  /// The player set off this kind of trap for the first time this run.
+  final void Function(TileCode trap)? onTrapDiscovered;
   final void Function(RunResult result)? onLevelComplete;
 }
 
@@ -123,17 +104,17 @@ class GameCallbacks {
 /// `overlays.add(...)` / `overlays.remove(...)`; the app supplies the
 /// widgets in `GameWidget.overlayBuilderMap`.
 abstract final class GameOverlays {
-  /// Always on while playing: deaths, timer, progress bar, pause button.
+  /// Always on while playing: deaths, height, pause button.
   static const hud = 'hud';
   static const pause = 'pause';
 
   /// Shown on death. Read `lastDeathCause` for the message.
   static const death = 'death';
 
-  /// Shown when the real finish is crossed. Read `result`.
+  /// Shown when the real finish is reached. Read `result`.
   static const levelComplete = 'levelComplete';
 
-  /// On-screen buttons, shown when `GameSettings.buttonControls` is true.
+  /// On-screen < > JUMP buttons.
   static const controls = 'controls';
 }
 
@@ -148,12 +129,25 @@ abstract interface class JumpGameApi {
   ValueListenable<int> get deaths;
   ValueListenable<int> get elapsedMs;
 
+  /// Height climbed, in metres (1 grid cell = 1 m).
+  ValueListenable<int> get heightM;
+
   /// 0.0 at the start, 1.0 at the real finish.
   ValueListenable<double> get progress;
 
-  /// Checkpoint positions on the same 0.0–1.0 scale, for the HUD bar.
+  /// Checkpoint positions on the same 0.0–1.0 scale, for a HUD bar.
   List<double> get checkpointMarks;
+
+  /// Name of the biome the player is in, e.g. "SUNSET MEADOW".
+  ValueListenable<String> get zoneName;
+
   ValueListenable<DeathCause?> get lastDeathCause;
+
+  /// How far the last fatal fall was, in screens (0 when it wasn't a fall).
+  double get lastFallScreens;
+
+  /// True while the jump button is held and the jump is charging.
+  ValueListenable<bool> get charging;
 
   /// Set once the level is finished, otherwise null.
   RunResult? get result;
@@ -163,9 +157,9 @@ abstract interface class JumpGameApi {
   void restartLevel();
   void retryFromCheckpoint();
 
-  // Inputs for the on-screen buttons (FR-06).
-  void moveLeft();
-  void moveRight();
-  void jump();
-  void slide();
+  // Inputs for the on-screen buttons.
+  void setLeft(bool down);
+  void setRight(bool down);
+  void jumpPress();
+  void jumpRelease();
 }

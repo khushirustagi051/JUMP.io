@@ -1,0 +1,734 @@
+import 'dart:math' as math;
+
+import '../../contracts/audio.dart';
+import '../../contracts/game_contract.dart';
+import '../level/level_data.dart';
+import '../side/biome.dart';
+import '../side/px.dart';
+import '../side/scene.dart';
+
+/// Tuning, in low-res pixels and seconds. One grid cell is 15 px.
+abstract final class Phys {
+  static const double gravity = 900;
+  static const double maxFall = 430;
+  static const double walk = 48;
+
+  /// Jump speed at zero and full charge. Full charge rises about 80 px
+  /// (5 cells); a tap hops about 12 px.
+  static const double minJump = 150;
+  static const double maxJump = 380;
+
+  /// Sideways speed of a jump; a full jump covers about 6 cells across.
+  static const double airX = 105;
+  static const double chargeTime = 0.65;
+
+  /// Wall bounce keeps this much sideways speed.
+  static const double bounce = 0.5;
+
+  /// Landing after falling further than this is fatal (11 cells).
+  static const double fatalFall = 165;
+
+  static const double halfWidth = 5;
+  static const double height = 16;
+}
+
+/// A platform in play: its definition, its drawable view and trap state.
+class Body {
+  Body(this.def, this.view);
+
+  final PlatDef def;
+  final Plat view;
+
+  bool solid = true;
+
+  /// 0 idle, 1 armed (counting down), 2 triggered.
+  int state = 0;
+  double timer = 0;
+  double slideTarget = 0;
+
+  /// Spikes arming (Delayed Troll target): seconds until they pop up.
+  double spikeDelay = -1;
+  DeathCause? deadly;
+
+  TileCode get code => def.code;
+  double get left => def.x + view.slide;
+  double get top => def.y;
+
+  /// Solid horizontal range, which shrinks for a Half Gone tile.
+  double get solidLeft => code == TileCode.halfGone && state == 2 && view.keepRight ? left + def.w / 2 : left;
+  double get solidRight =>
+      code == TileCode.halfGone && state == 2 && !view.keepRight ? left + def.w / 2 : left + def.w;
+}
+
+class HeroState {
+  double x = 0, y = 0, vx = 0, vy = 0;
+  bool grounded = true;
+  bool charging = false;
+  double charge = 0;
+  int facing = 1;
+
+  /// Highest point (smallest y) since leaving the ground.
+  double apexY = 0;
+  Body? on;
+}
+
+class _Gib {
+  _Gib(this.x, this.y, this.vx, this.vy, this.size, this.kind);
+  double x, y, vx, vy;
+  final double size;
+  final int kind;
+  bool resting = false;
+}
+
+class FlagState {
+  FlagState(this.marker);
+  final Marker marker;
+
+  /// 0 standing, 1 celebrating (fake), 2 gone.
+  int state = 0;
+  double timer = 0;
+}
+
+/// The whole simulation. No Flutter, no Flame: it runs in plain tests.
+class GameWorld {
+  GameWorld(this.level) {
+    final rng = Rng(level.id.hashCode & 0xffff);
+    for (var i = 0; i < level.plats.length; i++) {
+      final d = level.plats[i];
+      final trap = d.code == TileCode.safe ? null : d.code;
+      final view = Plat(d.x, d.y, d.w, d.h, trap: trap, seed: i + 1);
+      bodies.add(Body(d, view));
+      if (d.code == TileCode.safe && d.w >= 30 && d.h <= 30) _decorate(d, rng);
+    }
+    for (final m in level.markers) {
+      if (m.kind == MarkerKind.fakeFinish) fakeFlags.add(FlagState(m));
+      if (m.kind == MarkerKind.checkpoint) decor.add(Decor(DecorKind.lantern, m.x, m.y));
+    }
+    checkpoints = level.checkpoints;
+    spawn = level.start;
+    reset();
+  }
+
+  final LevelData level;
+  final List<Body> bodies = [];
+  final List<Decor> decor = [];
+  final List<FlagState> fakeFlags = [];
+  late final List<Marker> checkpoints;
+  final List<Splat> splats = [];
+  final List<_Gib> _gibs = [];
+  final HeroState hero = HeroState();
+
+  late Marker spawn;
+  int checkpointIndex = -1;
+  final Set<TileCode> discovered = {};
+
+  double time = 0;
+  bool dead = false;
+  double deadFor = 0;
+  bool deathShown = false;
+  DeathCause? deathCause;
+  double fallScreens = 0;
+  bool finished = false;
+
+  /// In-world text such as "LEVEL COMPLETE!" and how long it stays.
+  String? banner;
+  double bannerFor = 0;
+
+  /// Seconds the controls stay locked (during the fake celebration).
+  double lockFor = 0;
+
+  /// The trap that most recently pulled the floor away.
+  DeathCause? _blame;
+
+  // Inputs.
+  bool left = false, right = false, jumpHeld = false;
+
+  // Events for the game layer.
+  void Function(Sfx sfx)? onSfx;
+  void Function(DeathCause cause)? onDie;
+  void Function()? onDeathShown;
+  void Function(int index)? onCheckpoint;
+  void Function()? onFinish;
+  void Function(TileCode trap)? onTrap;
+  void Function(double fall)? onLand;
+
+  static const double deathFreeze = 0.45;
+
+  // -------------------------------------------------------------- setup
+
+  void _decorate(PlatDef d, Rng rng) {
+    if (!rng.chance(0.55)) return;
+    final biome = level.rooms[d.room].biome;
+    final kinds = switch (biome) {
+      'ruins' => const [DecorKind.skull, DecorKind.grave, DecorKind.skull, DecorKind.bush],
+      'depths' => const [DecorKind.crystal, DecorKind.skull, DecorKind.crystal, DecorKind.grave],
+      _ => const [DecorKind.flowers, DecorKind.mushroom, DecorKind.bush, DecorKind.flowers, DecorKind.sign],
+    };
+    final kind = kinds[rng.irange(0, kinds.length - 1)];
+    decor.add(Decor(kind, d.x + rng.range(6, d.w - 6), d.y, seed: rng.irange(0, 99)));
+  }
+
+  /// Puts every trap back and the hero at the active checkpoint.
+  void reset() {
+    for (final b in bodies) {
+      b
+        ..solid = true
+        ..state = 0
+        ..timer = 0
+        ..spikeDelay = -1
+        ..deadly = null;
+      final v = b.view
+        ..trap = b.code == TileCode.safe ? null : b.code
+        ..slide = 0
+        ..crumble = 0
+        ..spin = 0
+        ..keepRight = false
+        ..spikes = 0;
+      if (b.code == TileCode.invisible) {
+        v.found = v.found || !v.hidden && time > 0;
+        v.hidden = true;
+      }
+      if (b.code == TileCode.spikes) {
+        v.spikes = 1;
+        b.deadly = DeathCause.spikes;
+      }
+    }
+    for (final f in fakeFlags) {
+      f
+        ..state = 0
+        ..timer = 0;
+    }
+    hero
+      ..x = spawn.x
+      ..y = spawn.y
+      ..vx = 0
+      ..vy = 0
+      ..grounded = true
+      ..charging = false
+      ..charge = 0
+      ..apexY = spawn.y
+      ..on = null;
+    dead = false;
+    deadFor = 0;
+    deathShown = false;
+    banner = null;
+    bannerFor = 0;
+    lockFor = 0;
+    _blame = null;
+    jumpHeld = false;
+  }
+
+  /// Back to the very start: checkpoints and blood are forgotten too.
+  void restart() {
+    spawn = level.start;
+    checkpointIndex = -1;
+    splats.clear();
+    _gibs.clear();
+    finished = false;
+    for (final b in bodies) {
+      b.view
+        ..found = false
+        ..bloody = false;
+    }
+    reset();
+  }
+
+  void retry() {
+    _gibs.clear();
+    reset();
+  }
+
+  // --------------------------------------------------------------- step
+
+  double gravityAt(double x, double y) {
+    for (final z in level.zones) {
+      if (z.contains(x, y - Phys.height / 2)) return level.param('G', 'gravity', 0.5).toDouble();
+    }
+    return 1;
+  }
+
+  void step(double dt) {
+    time += dt;
+    if (bannerFor > 0) {
+      bannerFor -= dt;
+      if (bannerFor <= 0) banner = null;
+    }
+    _updateGibs(dt);
+    _updateTraps(dt);
+    if (dead) {
+      deadFor += dt;
+      if (!deathShown && deadFor >= deathFreeze) {
+        deathShown = true;
+        onDeathShown?.call();
+      }
+      return;
+    }
+    if (finished) return;
+    if (lockFor > 0) lockFor -= dt;
+    final locked = lockFor > 0;
+    final h = hero;
+    final dir = locked ? 0 : (right ? 1 : 0) - (left ? 1 : 0);
+    final holding = !locked && jumpHeld;
+
+    // Input.
+    if (h.grounded) {
+      if (dir != 0) h.facing = dir;
+      if (holding) {
+        if (!h.charging) onSfx?.call(Sfx.charge);
+        h.charging = true;
+        h.charge = math.min(1, h.charge + dt / Phys.chargeTime);
+        h.vx = 0;
+      } else if (h.charging) {
+        final v = Phys.minJump + (Phys.maxJump - Phys.minJump) * h.charge;
+        h
+          ..vy = -v
+          ..vx = dir * Phys.airX
+          ..charging = false
+          ..charge = 0
+          ..grounded = false
+          ..apexY = h.y
+          ..on = null;
+        onSfx?.call(Sfx.jump);
+      } else {
+        h.vx = dir * Phys.walk;
+      }
+    }
+
+    // Gravity.
+    final gMul = gravityAt(h.x, h.y);
+    if (gMul < 1 && !h.grounded) _blame ??= DeathCause.gravity;
+    h.vy = math.min(Phys.maxFall, h.vy + Phys.gravity * gMul * dt);
+
+    _moveX(dt);
+    _moveY(dt);
+    if (dead) return;
+
+    if (!h.grounded) h.apexY = math.min(h.apexY, h.y);
+    _checkBetrayals();
+    _checkDeadly();
+    if (dead) return;
+    _checkMarkers();
+
+    if (h.y > LevelData.roomHeight + 90) _die(_blame ?? DeathCause.fell, fall: h.y - h.apexY);
+  }
+
+  bool _overlapsX(double l, double r) => hero.x + Phys.halfWidth > l && hero.x - Phys.halfWidth < r;
+
+  void _moveX(double dt) {
+    final h = hero;
+    if (h.vx == 0) return;
+    h.x += h.vx * dt;
+    var hit = false;
+    const w = LevelData.width;
+    if (h.x - Phys.halfWidth < 0) {
+      h.x = Phys.halfWidth;
+      hit = true;
+    } else if (h.x + Phys.halfWidth > w) {
+      h.x = w - Phys.halfWidth;
+      hit = true;
+    }
+    for (final b in bodies) {
+      if (b.code != TileCode.wall || !b.solid) continue;
+      final top = b.top, bottom = b.top + b.def.h;
+      if (h.y <= top + 0.5 || h.y - Phys.height >= bottom) continue;
+      if (!_overlapsX(b.left, b.left + b.def.w)) continue;
+      h.x = h.vx > 0 ? b.left - Phys.halfWidth : b.left + b.def.w + Phys.halfWidth;
+      hit = true;
+    }
+    if (hit) {
+      if (h.grounded) {
+        h.vx = 0;
+      } else {
+        h.vx = -h.vx * Phys.bounce;
+        onSfx?.call(Sfx.bump);
+      }
+    }
+  }
+
+  void _moveY(double dt) {
+    final h = hero;
+    final prevBottom = h.y, prevTop = h.y - Phys.height;
+    h.y += h.vy * dt;
+
+    if (h.vy < 0) {
+      // Bonk on the underside of walls.
+      for (final b in bodies) {
+        if (b.code != TileCode.wall || !b.solid) continue;
+        final bottom = b.top + b.def.h;
+        if (prevTop >= bottom - 0.01 && h.y - Phys.height < bottom && _overlapsX(b.left, b.left + b.def.w)) {
+          h.y = bottom + Phys.height;
+          h.vy = 0;
+          onSfx?.call(Sfx.bump);
+        }
+      }
+    }
+
+    Body? landed;
+    if (h.vy >= 0) {
+      for (final b in bodies) {
+        if (!b.solid) continue;
+        if (prevBottom > b.top + 0.5 || h.y < b.top) continue;
+        if (!_overlapsX(b.solidLeft, b.solidRight)) continue;
+        if (landed == null || b.top < landed.top) landed = b;
+      }
+    }
+
+    final was = h.grounded;
+    if (landed != null) {
+      h
+        ..y = landed.top
+        ..vy = 0
+        ..grounded = true
+        ..on = landed;
+      if (!was) _landOn(landed);
+    } else {
+      h
+        ..grounded = false
+        ..on = null;
+      if (was) {
+        h
+          ..apexY = h.y
+          ..charging = false
+          ..charge = 0;
+      }
+    }
+  }
+
+  void _landOn(Body b) {
+    final h = hero;
+    final fall = h.y - h.apexY;
+    h.vx = 0;
+    if (b.deadly != null && b.view.spikes > 0.5) {
+      _die(b.deadly!, fall: 0);
+      return;
+    }
+    if (fall > Phys.fatalFall) {
+      _die(_blame ?? DeathCause.fell, fall: fall);
+      return;
+    }
+    onSfx?.call(Sfx.land);
+    onLand?.call(fall);
+    if (!b.code.isTrap) _blame = null;
+
+    switch (b.code) {
+      case TileCode.fakeConfidence:
+        if (b.state == 0) {
+          b
+            ..state = 1
+            ..timer = level.param('C', 'delayMs', 350) / 1000;
+        }
+      case TileCode.halfGone:
+        if (b.state == 0) {
+          b
+            ..state = 1
+            ..timer = level.param('H', 'delayMs', 300) / 1000;
+          // The half you are standing on is the half that goes.
+          b.view.keepRight = h.x < b.left + b.def.w / 2;
+        }
+      case TileCode.spinCycle:
+        if (b.state == 0) {
+          b
+            ..state = 1
+            ..timer = level.param('R', 'pushAfterMs', 400) / 1000;
+        }
+      case TileCode.invisible:
+        if (b.view.hidden) {
+          b.view.hidden = false;
+          _discover(TileCode.invisible);
+        }
+        _blame = null;
+      case TileCode.delayedTroll:
+        if (b.state == 0) {
+          b.state = 2;
+          _armAbove(b);
+        }
+        _blame = null;
+      default:
+        break;
+    }
+  }
+
+  /// Delayed Troll: spikes pop up on the nearest ledge above.
+  void _armAbove(Body d) {
+    final reach = level.param('D', 'aheadPx', 90).toDouble();
+    final cx = d.left + d.def.w / 2;
+    Body? best;
+    var bestScore = double.infinity;
+    for (final b in bodies) {
+      if (identical(b, d) || b.code == TileCode.wall) continue;
+      final dy = d.top - b.top;
+      if (dy < 5 || dy > reach) continue;
+      final dx = (b.left + b.def.w / 2 - cx).abs();
+      if (dx > 80) continue;
+      // Nearest ledge above, preferring the one most directly overhead.
+      final score = dy * 4 + dx;
+      if (score < bestScore) {
+        best = b;
+        bestScore = score;
+      }
+    }
+    if (best != null) {
+      best
+        ..spikeDelay = 0.5
+        ..deadly = DeathCause.delayedTroll;
+    }
+  }
+
+  void _updateTraps(double dt) {
+    for (final b in bodies) {
+      final v = b.view;
+      if (b.spikeDelay >= 0) {
+        b.spikeDelay -= dt;
+        if (b.spikeDelay < 0) {
+          b.spikeDelay = -1;
+          onSfx?.call(Sfx.trap);
+          _discover(TileCode.delayedTroll);
+        }
+      }
+      if (b.deadly == DeathCause.delayedTroll && b.spikeDelay < 0 && v.spikes < 1) {
+        v.spikes = math.min(1, v.spikes + dt * 7);
+      }
+      switch (b.state) {
+        case 1:
+          b.timer -= dt;
+          if (b.timer <= 0) _trigger(b);
+        case 2:
+          if (b.code == TileCode.betrayal) {
+            final d = b.slideTarget - v.slide;
+            final stepPx = 260 * dt;
+            v.slide = d.abs() <= stepPx ? b.slideTarget : v.slide + stepPx * d.sign;
+          } else if (b.code == TileCode.spinCycle) {
+            b.timer += dt;
+            v.spin = math.min(math.pi, b.timer / 0.35 * math.pi);
+            if (b.timer > 1.6) {
+              b
+                ..state = 0
+                ..solid = true;
+              v.spin = 0;
+            }
+          } else if (b.code != TileCode.delayedTroll) {
+            v.crumble = math.min(1, v.crumble + dt * 1.6);
+          }
+        default:
+          break;
+      }
+    }
+    for (final f in fakeFlags) {
+      if (f.state != 1) continue;
+      f.timer -= dt;
+      if (f.timer <= 0) {
+        f.state = 2;
+        banner = null;
+        lockFor = 0;
+        for (final b in bodies) {
+          if ((b.top - f.marker.y).abs() < 1 && f.marker.x >= b.left && f.marker.x <= b.left + b.def.w) {
+            b
+              ..state = 2
+              ..solid = false;
+            if (b.code != TileCode.wall) b.view.trap = TileCode.fakeConfidence;
+          }
+        }
+        _blame = DeathCause.fakeFinish;
+        _discover(TileCode.fakeFinish);
+        onSfx?.call(Sfx.crumble);
+      }
+    }
+  }
+
+  void _trigger(Body b) {
+    b.state = 2;
+    b.timer = 0;
+    final standing = identical(hero.on, b);
+    switch (b.code) {
+      case TileCode.fakeConfidence:
+        b.solid = false;
+        if (standing) _blame = DeathCause.fakeConfidence;
+        onSfx?.call(Sfx.crumble);
+      case TileCode.halfGone:
+        if (standing) _blame = DeathCause.halfGone;
+        onSfx?.call(Sfx.crumble);
+      case TileCode.spinCycle:
+        b.solid = false;
+        if (standing) _blame = DeathCause.spinCycle;
+        onSfx?.call(Sfx.trap);
+      default:
+        break;
+    }
+    _discover(b.code);
+  }
+
+  void _discover(TileCode t) {
+    if (discovered.add(t)) onTrap?.call(t);
+  }
+
+  void _checkBetrayals() {
+    final h = hero;
+    if (h.grounded) return;
+    final trigger = level.param('B', 'triggerPx', 36).toDouble();
+    for (final b in bodies) {
+      if (b.code != TileCode.betrayal || b.state != 0) continue;
+      final l = b.left, r = b.left + b.def.w;
+      final dx = h.x < l ? l - h.x : (h.x > r ? h.x - r : 0.0);
+      final dy = b.top - h.y;
+      if (dx > trigger || dy < -4 || dy > 50) continue;
+      // Slide away from the hero, or the other way if there is no room.
+      final away = h.x < l + b.def.w / 2 ? 1 : -1;
+      double target(int d) => (d * (b.def.w + 8)).clamp(-b.def.x, LevelData.width - b.def.x - b.def.w);
+      var t = target(away);
+      if (t.abs() < b.def.w * 0.7) {
+        final other = target(-away);
+        if (other.abs() > t.abs()) t = other;
+      }
+      b
+        ..state = 2
+        ..slideTarget = t;
+      _blame = DeathCause.betrayal;
+      _discover(TileCode.betrayal);
+      onSfx?.call(Sfx.trap);
+    }
+  }
+
+  void _checkDeadly() {
+    final h = hero;
+    for (final b in bodies) {
+      final cause = b.deadly;
+      if (cause == null || b.view.spikes < 0.5) continue;
+      final top = b.top - 5;
+      if (h.y > top && h.y - Phys.height < b.top + b.def.h && _overlapsX(b.left + 1, b.left + b.def.w - 1)) {
+        _die(cause, fall: 0);
+        return;
+      }
+    }
+  }
+
+  void _checkMarkers() {
+    final h = hero;
+    bool touching(Marker m, double reach) => (h.x - m.x).abs() < reach && h.y <= m.y + 1 && h.y >= m.y - 34;
+
+    for (var i = 0; i < checkpoints.length; i++) {
+      if (i <= checkpointIndex || !h.grounded) continue;
+      if (touching(checkpoints[i], 10)) {
+        checkpointIndex = i;
+        spawn = checkpoints[i];
+        banner = 'CHECKPOINT';
+        bannerFor = 1.2;
+        onSfx?.call(Sfx.checkpoint);
+        onCheckpoint?.call(i);
+      }
+    }
+    for (final f in fakeFlags) {
+      if (f.state == 0 && touching(f.marker, 9)) {
+        f
+          ..state = 1
+          ..timer = 1.0;
+        banner = 'LEVEL COMPLETE!';
+        bannerFor = 1.0;
+        lockFor = 1.0;
+        h
+          ..charging = false
+          ..charge = 0;
+        onSfx?.call(Sfx.fakeFinish);
+      }
+    }
+    if (touching(level.finish, 9)) {
+      finished = true;
+      h
+        ..charging = false
+        ..charge = 0
+        ..vx = 0;
+      banner = 'LEVEL COMPLETE!';
+      bannerFor = 999;
+      onSfx?.call(Sfx.levelComplete);
+      onFinish?.call();
+    }
+  }
+
+  // --------------------------------------------------------------- death
+
+  void _die(DeathCause cause, {required double fall}) {
+    if (dead) return;
+    final h = hero;
+    dead = true;
+    deadFor = 0;
+    deathCause = cause;
+    fallScreens = fall / LevelData.roomHeight;
+    h.charging = false;
+    _spawnGibs(h.x, h.y - 8, fall);
+    if (h.grounded || h.on != null || h.y < LevelData.roomHeight) {
+      final rng = Rng(splats.length * 31 + time.toInt());
+      if (h.on != null || h.grounded) {
+        splats.add(Splat(h.x - 8, h.y, 16, drip: rng.range(2, 10)));
+        splats.add(Splat(h.x - 14 + rng.range(0, 6), h.y, 6));
+        splats.add(Splat(h.x + 6, h.y, rng.range(3, 8), drip: rng.range(0, 6)));
+      }
+    }
+    for (final b in bodies) {
+      if (b.deadly != null && b.view.spikes > 0.5 && _overlapsX(b.left, b.left + b.def.w)) b.view.bloody = true;
+    }
+    if (splats.length > 160) splats.removeRange(0, splats.length - 160);
+    onSfx?.call(Sfx.splat);
+    onDie?.call(cause);
+  }
+
+  void _spawnGibs(double x, double y, double fall) {
+    final rng = Rng(time.hashCode & 0xffff);
+    final power = 1 + math.min(1.5, fall / 200);
+    _gibs.clear();
+    for (var i = 0; i < 26; i++) {
+      final kind = i < 4 ? 0 : (i < 7 ? 1 : (i < 9 ? 2 : 3));
+      final size = kind == 3 ? rng.range(1, 2.6).floorToDouble() : rng.range(3, 5.6).floorToDouble();
+      final a = rng.range(math.pi * 1.05, math.pi * 1.95);
+      final s = rng.range(40, 150) * power;
+      _gibs.add(_Gib(x + rng.range(-3, 3), y + rng.range(-4, 4), math.cos(a) * s, math.sin(a) * s, size, kind));
+    }
+  }
+
+  void _updateGibs(double dt) {
+    for (final g in _gibs) {
+      if (g.resting) continue;
+      final prev = g.y + g.size;
+      g.vy = math.min(500, g.vy + 700 * dt);
+      g.x += g.vx * dt;
+      g.y += g.vy * dt;
+      if (g.x < 0 || g.x > LevelData.width - g.size) {
+        g.vx = -g.vx * 0.4;
+        g.x = g.x.clamp(0, LevelData.width - g.size);
+      }
+      if (g.vy <= 0) continue;
+      for (final b in bodies) {
+        if (!b.solid || prev > b.top + 0.5 || g.y + g.size < b.top) continue;
+        if (g.x + g.size <= b.solidLeft || g.x >= b.solidRight) continue;
+        g.y = b.top - g.size;
+        if (g.vy > 120 && g.kind != 3) {
+          g.vy = -g.vy * 0.3;
+          g.vx *= 0.6;
+        } else {
+          g.resting = true;
+          if (g.kind == 3 && splats.length < 200) splats.add(Splat(g.x - 1, b.top, g.size + 2));
+        }
+        break;
+      }
+    }
+  }
+
+  // -------------------------------------------------------------- views
+
+  List<Gib> gibViews() => [for (final g in _gibs) Gib(g.x, g.y, g.size, g.kind)];
+
+  HeroView? heroView() {
+    if (dead) return null;
+    final h = hero;
+    final pose = h.grounded
+        ? (h.charging ? HeroPose.charge : HeroPose.idle)
+        : (h.vy < 0 ? HeroPose.jump : HeroPose.fall);
+    return HeroView(h.x, h.y, pose: pose, facing: h.facing, charge: h.charge);
+  }
+
+  Biome biomeAt(double y) => biomeNamed(level.rooms[level.roomAt(y)].biome);
+
+  static Biome biomeNamed(String name) => switch (name) {
+        'ruins' => Biome.ruins,
+        'depths' => Biome.depths,
+        _ => Biome.meadow,
+      };
+}
