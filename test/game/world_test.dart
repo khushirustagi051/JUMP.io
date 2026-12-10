@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -123,7 +123,7 @@ void main() {
   });
 
   test('the sandbox level parses and its markers sit on platforms', () {
-    final json = jsonDecode(File('assets/levels/level_00.json').readAsStringSync()) as Map<String, dynamic>;
+    final json = jsonDecode(File('assets/levels/sandbox.json').readAsStringSync()) as Map<String, dynamic>;
     final level = LevelData.fromJson(json);
     final w = GameWorld(level);
     _run(w, 0.5);

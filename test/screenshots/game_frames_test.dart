@@ -1,4 +1,4 @@
-// Drives the real app and game and saves frames to build/frames/.
+﻿// Drives the real app and game and saves frames to build/frames/.
 //
 //   flutter test test/screenshots/game_frames_test.dart --dart-define=SCREENSHOTS=true
 import 'dart:io';
@@ -70,7 +70,7 @@ void main() {
     await _play(tester, 0.5);
     await _shoot(tester, '02_level_select');
 
-    await tester.pumpWidget(_wrap(const GameScreen(level: LevelInfo('level_00', 'Sandbox', 0))));
+    await tester.pumpWidget(_wrap(const GameScreen(level: LevelInfo('sandbox', 'Sandbox', 0))));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await _play(tester, 1);
     final game = tester.widget<GameWidget<JumpGame>>(find.byType(GameWidget<JumpGame>)).game!;
