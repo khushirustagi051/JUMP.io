@@ -52,15 +52,16 @@ class Hud extends StatelessWidget {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Ui.white, width: 2),
+                      border: Border.all(color: Ui.smooth ? const Color(0x99F4F0EA) : Ui.white, width: Ui.smooth ? 1.4 : 2),
+                      borderRadius: Ui.smooth ? BorderRadius.circular(17) : null,
                       color: const Color(0x66000000),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(width: 4, height: 12, color: Ui.white),
+                        Container(width: Ui.smooth ? 3 : 4, height: 12, decoration: BoxDecoration(color: Ui.white, borderRadius: BorderRadius.circular(Ui.smooth ? 1.5 : 0))),
                         const SizedBox(width: 5),
-                        Container(width: 4, height: 12, color: Ui.white),
+                        Container(width: Ui.smooth ? 3 : 4, height: 12, decoration: BoxDecoration(color: Ui.white, borderRadius: BorderRadius.circular(Ui.smooth ? 1.5 : 0))),
                       ],
                     ),
                   ),
@@ -159,9 +160,22 @@ class _PadState extends State<_Pad> {
         height: widget.size,
         decoration: BoxDecoration(
           color: down ? const Color(0x55FFD27A) : const Color(0x44000000),
-          border: Border.all(color: down ? Ui.gold : const Color(0xAAF4F0EA), width: 3),
+          border: Border.all(
+            color: down ? Ui.gold : (Ui.smooth ? const Color(0x77F4F0EA) : const Color(0xAAF4F0EA)),
+            width: Ui.smooth ? 1.6 : 3,
+          ),
+          borderRadius: Ui.smooth ? BorderRadius.circular(widget.size * 0.3) : null,
+          boxShadow: Ui.smooth && down ? const [BoxShadow(color: Color(0x66FFD27A), blurRadius: 16)] : null,
         ),
-        child: Center(child: PxText(widget.label, long ? 12 : 18, color: down ? Ui.gold : Ui.white)),
+        child: Center(
+          child: Ui.smooth && !long
+              ? Icon(
+                  widget.label == '<' ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  size: widget.size * 0.6,
+                  color: down ? Ui.gold : Ui.white,
+                )
+              : PxText(widget.label, long ? (Ui.smooth ? 10 : 12) : 18, color: down ? Ui.gold : Ui.white),
+        ),
       ),
     );
   }
@@ -386,7 +400,8 @@ class _LevelCompleteOverlayState extends State<LevelCompleteOverlay> {
                             height: 26,
                             decoration: BoxDecoration(
                               color: i < stars ? Ui.gold : Ui.locked,
-                              border: Border.all(color: Ui.ink, width: 3),
+                              border: Border.all(color: Ui.ink, width: Ui.smooth ? 1.5 : 3),
+                              borderRadius: Ui.smooth ? BorderRadius.circular(13) : null,
                             ),
                           ),
                       ],

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../render/world_renderer.dart';
 import 'backdrop.dart';
 import 'biome.dart';
 import 'hero.dart';
@@ -23,7 +24,7 @@ class _Baked {
 /// The art is drawn pixel by pixel, far too many draw calls to repeat every
 /// frame on a phone, so everything that doesn't move is baked into images
 /// once: the backdrop, the foreground frame, resting platforms and props.
-class SideRenderer {
+class SideRenderer implements WorldRenderer {
   /// The playable room, in low-res pixels (24 x 12 cells of 15 px).
   static const int roomWidth = 360;
   static const int roomHeight = 180;
@@ -47,6 +48,7 @@ class SideRenderer {
     return (minViewWidth, (minViewWidth / aspect).round());
   }
 
+  @override
   void render(Canvas canvas, ui.Size screen, SideScene scene, {double shakeX = 0, double shakeY = 0}) {
     final (w, h) = viewFor(screen);
     final scale = math.min(screen.width / w, screen.height / h);
@@ -59,6 +61,7 @@ class SideRenderer {
     canvas.restore();
   }
 
+  @override
   void dispose() {
     _bg?.dispose();
     _bg = null;

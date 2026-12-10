@@ -54,6 +54,8 @@ void main() {
     GameAudio.musicVolume = 0;
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
+    final cinzel = FontLoader('Cinzel')..addFont(rootBundle.load('assets/fonts/Cinzel.ttf'));
+    await cinzel.load();
   });
 
   testWidgets('frames', skip: !_enabled, (tester) async {

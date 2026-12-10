@@ -156,7 +156,8 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: locked ? const Color(0xAA07060F) : const Color(0xBB0B0910),
-          border: Border.all(color: locked ? Ui.locked : accent, width: 2),
+          border: Border.all(color: locked ? Ui.locked : accent, width: Ui.smooth ? 1.4 : 2),
+          borderRadius: Ui.smooth ? BorderRadius.circular(12) : null,
         ),
         child: Row(
           children: [

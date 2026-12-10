@@ -28,7 +28,7 @@ class JumpApp extends StatelessWidget {
       title: 'JUMP',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        fontFamily: 'PressStart2P',
+        fontFamily: Ui.smooth ? 'Cinzel' : 'PressStart2P',
         scaffoldBackgroundColor: Ui.ink,
         colorScheme: const ColorScheme.dark(primary: Ui.gold, surface: Ui.ink),
       ),

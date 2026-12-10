@@ -11,7 +11,9 @@ import '../contracts/audio.dart';
 import '../contracts/game_contract.dart';
 import 'level/level_data.dart';
 import 'side/scene.dart';
+import 'render/world_renderer.dart';
 import 'side/side_renderer.dart';
+import 'smooth/smooth_renderer.dart';
 import 'world/world.dart';
 
 /// The game: loads a level, runs [GameWorld] at a fixed 120 Hz and draws it
@@ -38,7 +40,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
 
   late final LevelData level;
   late final GameWorld sim;
-  final SideRenderer _renderer = SideRenderer();
+  final WorldRenderer _renderer = usePixelArt ? SideRenderer() : SmoothRenderer();
   bool _loaded = false;
 
   double _acc = 0;

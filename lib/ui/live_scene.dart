@@ -4,7 +4,9 @@ import 'package:flutter/scheduler.dart';
 import '../contracts/game_contract.dart';
 import '../game/side/biome.dart';
 import '../game/side/scene.dart';
+import '../game/render/world_renderer.dart';
 import '../game/side/side_renderer.dart';
+import '../game/smooth/smooth_renderer.dart';
 
 /// An animated pixel-art room drawn behind menus.
 class LiveScene extends StatefulWidget {
@@ -19,7 +21,7 @@ class LiveScene extends StatefulWidget {
 
 class _LiveSceneState extends State<LiveScene> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  final SideRenderer _renderer = SideRenderer();
+  final WorldRenderer _renderer = usePixelArt ? SideRenderer() : SmoothRenderer();
   final ValueNotifier<double> _time = ValueNotifier(0);
 
   @override
@@ -47,7 +49,7 @@ class _LiveSceneState extends State<LiveScene> with SingleTickerProviderStateMix
 
 class _Painter extends CustomPainter {
   _Painter(this.renderer, this.time, this.scene) : super(repaint: time);
-  final SideRenderer renderer;
+  final WorldRenderer renderer;
   final ValueNotifier<double> time;
   final SideScene Function(double, int, int) scene;
 

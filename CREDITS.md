@@ -4,6 +4,7 @@ Every asset in this repo is original, CC0 or SIL Open Font License (SRS NFR-13).
 
 | Asset | Path | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
+| Cinzel font | `assets/fonts/Cinzel.ttf` | The Cinzel Project Authors | SIL Open Font License 1.1 (`assets/fonts/Cinzel-OFL.txt`) | [Google Fonts](https://fonts.google.com/specimen/Cinzel) |
 | Press Start 2P font | `assets/fonts/PressStart2P-Regular.ttf` | CodeMan38 | SIL Open Font License 1.1 | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) |
 | Music loops (menu, meadow, ruins, depths) | `assets/audio/music/*.wav` | JUMP team (composed by `tool/make_music.dart`) | Original | This repo |
 | All sound effects | `assets/audio/sfx/*.wav` | JUMP team (synthesised by `tool/make_sfx.dart`) | Original | This repo |
