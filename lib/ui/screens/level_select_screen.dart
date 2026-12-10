@@ -175,7 +175,8 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   PxText(
-                    locked && c.built ? '? ? ?' : c.name.toUpperCase(),
+                    // Every level shows its name; locked ones are dimmed.
+                    c.name.toUpperCase(),
                     9,
                     color: locked ? Ui.lockedText : Ui.white,
                   ),

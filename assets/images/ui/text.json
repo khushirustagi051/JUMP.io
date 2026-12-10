@@ -89,5 +89,19 @@
    272,
    84
   ]
+ },
+ "THE LONG CON": {
+  "file": "assets/images/ui/text_13.png",
+  "size": [
+   313,
+   64
+  ]
+ },
+ "05": {
+  "file": "assets/images/ui/text_14.png",
+  "size": [
+   79,
+   79
+  ]
  }
 }

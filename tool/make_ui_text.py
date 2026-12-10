@@ -1,6 +1,6 @@
 """Cuts lettering out of the level-select mockup, for use as UI text.
 
-    python tool/make_ui_text.py <mockup.png> [preview folder]
+    python tool/make_ui_text.py <mockup.png> [preview folder] [long-con card.png]
 
 Each word or line is cropped and keyed onto transparency (light text from a
 dark background, or dark text from the gold button), then saved to
@@ -14,7 +14,8 @@ import numpy as np
 from PIL import Image
 
 SRC = sys.argv[1]
-PREVIEW = sys.argv[2] if len(sys.argv) > 2 else None
+PREVIEW = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' else None
+EXTRA = sys.argv[3] if len(sys.argv) > 3 else None
 OUT = os.path.join('assets', 'images', 'ui')
 os.makedirs(OUT, exist_ok=True)
 
@@ -35,9 +36,20 @@ CROPS = {
     'CONTINUE': ((192, 452, 341, 503), 'dark'),
 }
 
-img = np.asarray(Image.open(SRC).convert('RGB')).astype(np.float32)
+# The separate "05 THE LONG CON" card: its card is ~2.95x the mockup's.
+EXTRA_CROPS = {
+    'THE LONG CON': ((385, 240, 870, 350), 'light'),
+    '05': ((125, 280, 270, 420), 'light'),
+}
+EXTRA_SCALE = 1 / 2.95
+
+jobs = [(t, b, k, SRC, 1.0) for t, (b, k) in CROPS.items()]
+if EXTRA:
+    jobs += [(t, b, k, EXTRA, EXTRA_SCALE) for t, (b, k) in EXTRA_CROPS.items()]
+images = {}
 manifest = {}
-for i, (text, (box, kind)) in enumerate(CROPS.items()):
+for i, (text, box, kind, path, scale) in enumerate(jobs):
+    img = images.setdefault(path, np.asarray(Image.open(path).convert('RGB')).astype(np.float32))
     x0, y0, x1, y1 = box
     crop = img[y0:y1, x0:x1]
     lum = crop.mean(axis=2)
@@ -62,7 +74,7 @@ for i, (text, (box, kind)) in enumerate(CROPS.items()):
     if bbox:
         im = im.crop(bbox)
     # Upscale 2x (the mockup is smaller than a phone screen).
-    im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+    im = im.resize((max(1, round(im.width * 2 * scale)), max(1, round(im.height * 2 * scale))), Image.LANCZOS)
     name = f'text_{i:02d}.png'
     im.save(os.path.join(OUT, name))
     manifest[text] = {'file': f'assets/images/ui/{name}', 'size': [im.width, im.height]}
