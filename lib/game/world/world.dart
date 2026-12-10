@@ -243,7 +243,7 @@ class GameWorld {
         ..keepRight = false
         ..spikes = 0;
       if (b.code == TileCode.invisible) {
-        v.found = v.found || !v.hidden && time > 0;
+        // No outline hint after dying: you have to remember where it was.
         v.hidden = true;
       }
       if (b.code == TileCode.spikes) {

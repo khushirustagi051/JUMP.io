@@ -47,6 +47,10 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
   bool _camSnap = true;
   double _shake = 0;
   double _finishDelay = -1;
+  Music? _music;
+
+  /// The track for the zone the player is in.
+  Music get music => _music ?? Music.level;
   final math.Random _rng = math.Random(7);
 
   final _deaths = ValueNotifier<int>(0);
@@ -97,7 +101,6 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     _loaded = true;
     overlays.add(GameOverlays.hud);
     overlays.add(GameOverlays.controls);
-    GameAudio.playMusic(Music.level);
   }
 
   // ------------------------------------------------------------ events
@@ -190,6 +193,17 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       _camY = d.abs() < 0.5 ? target : _camY + d * math.min(1, dt * 16);
     }
     _zone.value = sim.biomeAt(_camY + viewH / 2).name.toUpperCase();
+
+    // The music darkens as you climb into each new zone.
+    final music = switch (level.rooms[room].biome) {
+      'ruins' => Music.ruins,
+      'depths' => Music.depths,
+      _ => Music.level,
+    };
+    if (music != _music) {
+      _music = music;
+      GameAudio.playMusic(music);
+    }
   }
 
   @override

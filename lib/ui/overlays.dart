@@ -30,12 +30,22 @@ class Hud extends StatelessWidget {
                 const SkullIcon(),
                 const SizedBox(width: 10),
                 ValueListenableBuilder(valueListenable: game.deaths, builder: (_, d, _) => PxText('$d', 14)),
+                const SizedBox(width: 18),
+                ValueListenableBuilder(
+                  valueListenable: game.zoneName,
+                  builder: (_, z, _) => PxText(z, 7, color: Ui.dim),
+                ),
                 const Spacer(),
                 ValueListenableBuilder(
                   valueListenable: game.heightM,
                   builder: (_, h, _) => PxText('$h M', 14, color: Ui.gold),
                 ),
                 const Spacer(),
+                ValueListenableBuilder(
+                  valueListenable: game.elapsedMs,
+                  builder: (_, ms, _) => PxText(formatTime(ms), 9, color: Ui.dim),
+                ),
+                const SizedBox(width: 16),
                 GestureDetector(
                   onTap: game.pauseGame,
                   child: Container(
@@ -57,21 +67,13 @@ class Hud extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            ValueListenableBuilder(
-              valueListenable: game.zoneName,
-              builder: (_, z, _) => PxText(z, 8, color: Ui.dim, align: TextAlign.center),
-            ),
-            const SizedBox(height: 6),
-            ValueListenableBuilder(
-              valueListenable: game.elapsedMs,
-              builder: (_, ms, _) => PxText(formatTime(ms), 7, color: Ui.dim, align: TextAlign.center),
-            ),
-            if (JumpGame.showFps)
+            if (JumpGame.showFps) ...[
+              const SizedBox(height: 6),
               ValueListenableBuilder(
                 valueListenable: game.fpsText,
-                builder: (_, t, _) => PxText(t, 8, color: Ui.gold, align: TextAlign.center),
+                builder: (_, t, _) => PxText(t, 7, color: Ui.gold),
               ),
+            ],
           ],
         ),
       ),
@@ -263,7 +265,7 @@ class _PauseOverlayState extends State<PauseOverlay> {
     GameAudio.sfxVolume = on ? 1 : 0;
     GameAudio.musicVolume = on ? 0.4 : 0;
     if (on) {
-      GameAudio.playMusic(Music.level);
+      GameAudio.playMusic(widget.game.music);
     } else {
       GameAudio.stopMusic();
     }

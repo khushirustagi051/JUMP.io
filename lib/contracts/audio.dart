@@ -23,7 +23,15 @@ enum Sfx {
 
 enum Music {
   menu,
-  level;
+
+  /// Sunset Meadow.
+  level,
+
+  /// Fallen Kingdom: darker.
+  ruins,
+
+  /// Hollow Depths: darkest.
+  depths;
 
   /// e.g. assets/audio/music/menu.ogg
   String get file => 'music/$name.ogg';

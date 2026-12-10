@@ -193,7 +193,7 @@ class SideRenderer {
     Backdrop.particles(g, b, w, h, s.time, s.seed);
     c.drawImage(_foreground(s, w, h), Offset.zero, _blit);
     final banner = s.banner;
-    if (banner != null) _drawText(c, banner, 8, b.glow, w, h * 0.2);
+    if (banner != null) _drawText(c, banner, 8, b.glow, w, h * 0.36);
   }
 
   void _drawText(Canvas c, String text, double size, Color color, int w, double y) {
