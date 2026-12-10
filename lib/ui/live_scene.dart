@@ -64,13 +64,23 @@ class _Painter extends CustomPainter {
 /// Backdrop scenes for the menus. Bottom-anchored so the ground sits at the
 /// bottom of any screen.
 abstract final class MenuScenes {
+  static final _titlePlats = [Plat(-4, 318, 112, 90, seed: 51), Plat(128, 362, 60, 50, seed: 52)];
+  static final _ruinsPlats = [
+    Plat(-4, 344, 188, 96, seed: 11),
+    Plat(12, 308, 42, 12, seed: 12),
+    Plat(96, 268, 40, 10, trap: TileCode.betrayal, seed: 13),
+    Plat(22, 214, 52, 12, seed: 14),
+    Plat(108, 160, 48, 12, seed: 15),
+  ];
+  static final _spin = Plat(36, 108, 38, 5, trap: TileCode.spinCycle, seed: 16);
+
   static SideScene title(double t, int h) {
     return SideScene(
       biome: Biome.meadow,
       seed: 5,
       time: t,
       camY: 390.0 - h,
-      plats: [Plat(-4, 318, 112, 90, seed: 51), Plat(128, 362, 60, 50, seed: 52)],
+      plats: _titlePlats,
       decor: const [
         Decor(DecorKind.sign, 18, 318),
         Decor(DecorKind.flowers, 44, 318, seed: 4),
@@ -82,21 +92,13 @@ abstract final class MenuScenes {
   }
 
   static SideScene ruins(double t, int h) {
-    final b = Plat(96, 268, 40, 10, trap: TileCode.betrayal, seed: 13);
-    final spin = Plat(36, 108, 38, 5, trap: TileCode.spinCycle, seed: 16)..spin = 0.32 + t * 0.4;
+    _spin.spin = 0.32 + t * 0.4;
     return SideScene(
       biome: Biome.ruins,
       seed: 7,
       time: t,
       camY: 390.0 - h,
-      plats: [
-        Plat(-4, 344, 188, 96, seed: 11),
-        Plat(12, 308, 42, 12, seed: 12),
-        b,
-        Plat(22, 214, 52, 12, seed: 14),
-        Plat(108, 160, 48, 12, seed: 15),
-        spin,
-      ],
+      plats: [..._ruinsPlats, _spin],
       decor: const [
         Decor(DecorKind.lantern, 22, 308),
         Decor(DecorKind.banner, 52, 226),
