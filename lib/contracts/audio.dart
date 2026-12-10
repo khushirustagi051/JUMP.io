@@ -51,7 +51,12 @@ abstract final class GameAudio {
     try {
       await FlameAudio.bgm.play(music.file, volume: musicVolume);
     } catch (_) {
-      // File not added yet: stay silent.
+      try {
+        // Fall back to the generated .wav loop.
+        await FlameAudio.bgm.play(music.file.replaceAll('.ogg', '.wav'), volume: musicVolume);
+      } catch (_) {
+        // No music yet: stay silent.
+      }
     }
   }
 
