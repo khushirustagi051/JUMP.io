@@ -262,6 +262,58 @@ void main() {
     expect(w.groups.single.fired, isEmpty);
   });
 
+  test('sprung traps put themselves back (no dead ends)', () {
+    final w = GameWorld(_level([
+      _room({..._ground, 8: '....HHHH....CCC....BBB..'}),
+      _top,
+    ]));
+    final h = w.bodies.firstWhere((b) => b.code == TileCode.halfGone);
+    final c = w.bodies.firstWhere((b) => b.code == TileCode.fakeConfidence);
+    final b = w.bodies.firstWhere((b) => b.code == TileCode.betrayal);
+    // Land on the Half Gone ledge, then on the collapsing one.
+    w.hero
+      ..x = 75
+      ..y = 110
+      ..apexY = 110
+      ..grounded = false;
+    _run(w, 0.8);
+    expect(h.state, 2);
+    w.hero
+      ..x = 195
+      ..y = 110
+      ..apexY = 110
+      ..grounded = false;
+    _run(w, 0.8);
+    expect(c.solid, isFalse);
+    // Fly past the Betrayal so it slides.
+    w.hero
+      ..x = 330
+      ..y = 100
+      ..apexY = 100
+      ..grounded = false;
+    _run(w, 0.4);
+    expect(b.view.slide, isNot(0));
+    _run(w, 4);
+    expect(h.state, 0, reason: 'Half Gone back');
+    expect(c.solid, isTrue, reason: 'collapsed ledge back');
+    expect(b.view.slide, 0, reason: 'Betrayal slid home');
+  });
+
+  test('only the latest body is kept, and it goes on retry', () {
+    final w = GameWorld(_level([_room(_ground), _top]));
+    for (var i = 0; i < 2; i++) {
+      w.hero
+        ..y = -100
+        ..apexY = -100
+        ..grounded = false;
+      _run(w, 2);
+      expect(w.dead, isTrue);
+      expect(w.corpses(), hasLength(1));
+      w.retry();
+      expect(w.corpses(), isEmpty);
+    }
+  });
+
   test('every level file parses', () {
     for (final f in Directory('assets/levels').listSync().whereType<File>()) {
       final level = LevelData.fromJson(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);

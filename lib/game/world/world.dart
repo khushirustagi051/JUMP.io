@@ -58,6 +58,16 @@ class Body {
 
   /// Spikes arming (Delayed Troll target): seconds until they pop up.
   double spikeDelay = -1;
+
+  /// Seconds until a sprung trap puts itself back (0 = not counting), so a
+  /// trap can never leave you stuck.
+  double rearmIn = 0;
+
+  /// The Betrayal is sliding back home.
+  bool returning = false;
+
+  /// The Delayed Troll: the ledge it spiked.
+  Body? armed;
   DeathCause? deadly;
 
   TileCode get code => def.code;
@@ -293,7 +303,10 @@ class GameWorld {
         ..state = 0
         ..timer = 0
         ..spikeDelay = -1
-        ..deadly = null;
+        ..deadly = null
+        ..rearmIn = 0
+        ..returning = false
+        ..armed = null;
       final v = b.view
         ..trap = b.code == TileCode.safe ? null : b.code
         ..slide = 0
@@ -358,6 +371,7 @@ class GameWorld {
 
   void retry() {
     _gibs.clear();
+    _corpses.clear();
     reset();
     hero.getUpFor = 0.45;
   }
@@ -787,12 +801,19 @@ class GameWorld {
       best
         ..spikeDelay = 0.5
         ..deadly = DeathCause.delayedTroll;
+      d
+        ..armed = best
+        ..rearmIn = 3.5;
     }
   }
 
   void _updateTraps(double dt) {
     for (final b in bodies) {
       final v = b.view;
+      if (b.rearmIn > 0) {
+        b.rearmIn -= dt;
+        if (b.rearmIn <= 0) _restore(b);
+      }
       if (b.spikeDelay >= 0) {
         b.spikeDelay -= dt;
         if (b.spikeDelay < 0) {
@@ -813,6 +834,11 @@ class GameWorld {
             final d = b.slideTarget - v.slide;
             final stepPx = 260 * dt;
             v.slide = d.abs() <= stepPx ? b.slideTarget : v.slide + stepPx * d.sign;
+            if (b.returning && v.slide == 0) {
+              b
+                ..state = 0
+                ..returning = false;
+            }
           } else if (b.code == TileCode.spinCycle) {
             b.timer += dt;
             v.spin = math.min(math.pi, b.timer / 0.35 * math.pi);
@@ -830,10 +856,23 @@ class GameWorld {
       }
     }
     for (final f in fakeFlags) {
+      if (f.state == 2) {
+        // The floor comes back (and the flag with it) after a while.
+        f.timer -= dt;
+        if (f.timer <= 0) {
+          f.state = 0;
+          for (final b in bodies) {
+            if ((b.top - f.marker.y).abs() < 1 && f.marker.x >= b.left && f.marker.x <= b.left + b.def.w) _restore(b);
+          }
+        }
+        continue;
+      }
       if (f.state != 1) continue;
       f.timer -= dt;
       if (f.timer <= 0) {
-        f.state = 2;
+        f
+          ..state = 2
+          ..timer = 3.0;
         banner = null;
         lockFor = 0;
         for (final b in bodies) {
@@ -851,9 +890,41 @@ class GameWorld {
     }
   }
 
+  /// Puts a sprung trap back as it was.
+  void _restore(Body b) {
+    b.rearmIn = 0;
+    switch (b.code) {
+      case TileCode.betrayal:
+        b
+          ..slideTarget = 0
+          ..returning = true;
+      case TileCode.delayedTroll:
+        final a = b.armed;
+        if (a != null && a.code != TileCode.spikes) {
+          a
+            ..deadly = null
+            ..spikeDelay = -1;
+          a.view.spikes = 0;
+        }
+        b
+          ..armed = null
+          ..state = 0;
+      default:
+        b
+          ..solid = true
+          ..state = 0
+          ..timer = 0;
+        b.view
+          ..crumble = 0
+          ..keepRight = false
+          ..trap = b.code == TileCode.safe ? null : b.code;
+    }
+  }
+
   void _trigger(Body b) {
     b.state = 2;
     b.timer = 0;
+    if (b.code == TileCode.fakeConfidence || b.code == TileCode.halfGone) b.rearmIn = 3.0;
     final standing = identical(hero.on, b);
     switch (b.code) {
       case TileCode.fakeConfidence:
@@ -897,7 +968,8 @@ class GameWorld {
       }
       b
         ..state = 2
-        ..slideTarget = t;
+        ..slideTarget = t
+        ..rearmIn = 3.0;
       _blame = DeathCause.betrayal;
       _discover(TileCode.betrayal);
       onSfx?.call(Sfx.trap);
@@ -978,10 +1050,8 @@ class GameWorld {
       _bleed(on, h.x + 6, h.y, rng.range(3, 8), drip: rng.range(0, 6));
     }
     // Leave the body (unless it fell into the void).
-    if (h.y < LevelData.roomHeight + 40) {
-      _corpses.add(_Corpse(h.x, h.y, h.facing));
-      if (_corpses.length > 12) _corpses.removeAt(0);
-    }
+    _corpses.clear();
+    if (h.y < LevelData.roomHeight + 40) _corpses.add(_Corpse(h.x, h.y, h.facing));
     for (final b in bodies) {
       if (b.deadly != null && b.view.spikes > 0.5 && _overlapsX(b.left, b.left + b.def.w)) b.view.bloody = true;
     }

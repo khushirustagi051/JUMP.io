@@ -363,7 +363,9 @@ class ArtRenderer implements WorldRenderer {
     c.save();
     c.translate(x, y + 0.6);
     if (facing < 0) c.scale(-1, 1);
-    c.drawImageRect(art.heroAtlas, f.src, Rect.fromLTWH(-f.anchor.dx * k, -f.anchor.dy * k, f.src.width * k, f.src.height * k), _dead);
+    // Thinner than the sheet's pose, to match his usual build.
+    const kx = k * 0.85, ky = k * 0.72;
+    c.drawImageRect(art.heroAtlas, f.src, Rect.fromLTWH(-f.anchor.dx * kx, -f.anchor.dy * ky, f.src.width * kx, f.src.height * ky), _dead);
     c.restore();
   }
 
