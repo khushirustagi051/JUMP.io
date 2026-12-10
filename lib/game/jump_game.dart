@@ -30,6 +30,12 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
 
   static const double _step = 1 / 120;
 
+  /// Build with --dart-define=SHOW_FPS=true to show frame stats in the HUD.
+  static const showFps = bool.fromEnvironment('SHOW_FPS');
+  final ValueNotifier<String> fpsText = ValueNotifier('');
+  double _fpsTime = 0, _renderUs = 0;
+  int _fpsFrames = 0;
+
   late final LevelData level;
   late final GameWorld sim;
   final SideRenderer _renderer = SideRenderer();
@@ -155,6 +161,16 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       }
     }
     if (_shake > 0) _shake -= dt;
+    if (showFps) {
+      _fpsTime += dt;
+      _fpsFrames++;
+      if (_fpsTime >= 0.5) {
+        fpsText.value = 'FPS ${(_fpsFrames / _fpsTime).round()}  DRAW ${(_renderUs / _fpsFrames / 1000).toStringAsFixed(1)}MS';
+        _fpsTime = 0;
+        _fpsFrames = 0;
+        _renderUs = 0;
+      }
+    }
 
     final h = sim.hero;
     _elapsedMs.value = _elapsed.round();
@@ -180,6 +196,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
   void render(Canvas canvas) {
     super.render(canvas);
     if (!_loaded) return;
+    final sw = showFps ? (Stopwatch()..start()) : null;
     final screen = size.toSize();
     final (viewW, viewH) = SideRenderer.viewFor(screen);
     final top = _camY - 50, bottom = _camY + viewH + 50;
@@ -216,6 +233,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       shakeX: s == 0 ? 0 : (_rng.nextInt(5) - 2).toDouble(),
       shakeY: s == 0 ? 0 : (_rng.nextInt(5) - 2).toDouble(),
     );
+    if (sw != null) _renderUs += sw.elapsedMicroseconds;
   }
 
   @override

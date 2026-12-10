@@ -67,6 +67,11 @@ class Hud extends StatelessWidget {
               valueListenable: game.elapsedMs,
               builder: (_, ms, _) => PxText(formatTime(ms), 7, color: Ui.dim, align: TextAlign.center),
             ),
+            if (JumpGame.showFps)
+              ValueListenableBuilder(
+                valueListenable: game.fpsText,
+                builder: (_, t, _) => PxText(t, 8, color: Ui.gold, align: TextAlign.center),
+              ),
           ],
         ),
       ),
@@ -219,7 +224,7 @@ class _DeathOverlayState extends State<DeathOverlay> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
                 children: [
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 64),
                   const PxText('SPLAT.', 34, color: Ui.blood, align: TextAlign.center, height: 1),
                   const SizedBox(height: 22),
                   PxText(_message.toUpperCase(), 12, align: TextAlign.center, height: 1.7),
@@ -256,7 +261,7 @@ class _PauseOverlayState extends State<PauseOverlay> {
     final on = !_sound;
     setState(() => _sound = on);
     GameAudio.sfxVolume = on ? 1 : 0;
-    GameAudio.musicVolume = on ? 0.6 : 0;
+    GameAudio.musicVolume = on ? 0.4 : 0;
     if (on) {
       GameAudio.playMusic(Music.level);
     } else {

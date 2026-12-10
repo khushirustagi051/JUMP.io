@@ -32,14 +32,33 @@ enum Music {
 abstract final class GameAudio {
   /// 0.0–1.0, set by the app from Settings.
   static double sfxVolume = 1.0;
-  static double musicVolume = 0.6;
+  static double musicVolume = 0.4;
 
   static Music? _current;
+
+  /// Preloaded players per sound. Creating a player per sound stutters on
+  /// Android, so they are made once at start-up.
+  static final Map<Sfx, AudioPool> _pools = {};
+
+  static Future<void> preload() async {
+    for (final s in Sfx.values) {
+      try {
+        _pools[s] = await FlameAudio.createPool(s.file, maxPlayers: s == Sfx.land || s == Sfx.uiTap ? 3 : 2);
+      } catch (_) {
+        // File not added yet: stay silent.
+      }
+    }
+  }
 
   static Future<void> play(Sfx sfx) async {
     if (sfxVolume <= 0) return;
     try {
-      await FlameAudio.play(sfx.file, volume: sfxVolume);
+      final pool = _pools[sfx];
+      if (pool != null) {
+        await pool.start(volume: sfxVolume);
+      } else {
+        await FlameAudio.play(sfx.file, volume: sfxVolume);
+      }
     } catch (_) {
       // File not added yet: stay silent.
     }

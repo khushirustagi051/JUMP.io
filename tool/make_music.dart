@@ -1,44 +1,37 @@
-// Composes the two looping chiptune tracks into assets/audio/music/.
+// Composes the two looping tracks into assets/audio/music/.
 //
 //   dart run tool/make_music.dart
 //
-// menu.wav: warm sunset adventure. level.wav: tense, driving climb.
+// Both are slow and soft: warm pads, a gentle arpeggio and a sparse melody.
+// menu.wav is a calm sunset; level.wav is a little more mysterious.
 import 'dart:math' as math;
 
 import 'synth.dart';
 
-/// A chord as MIDI notes, root first.
+/// A chord as MIDI notes, root first (four notes: a seventh chord).
 typedef Chord = List<int>;
 
-void song(
-  String path, {
-  required double bpm,
-  required List<Chord> progression,
-  required List<int> scale,
-  required int seed,
-  bool drive = false,
-}) {
+void song(String path, {required double bpm, required List<Chord> progression, required List<int> scale, required int seed}) {
   final beat = 60 / bpm;
   final bar = beat * 4;
   final bars = progression.length;
   final b = Buf(bar * bars);
   final rng = math.Random(seed);
 
-  // A 4-bar melody phrase, reused with a variation so it sticks in your head.
+  // A 4-bar melody of long notes, repeated with a small change.
   const rhythms = [
-    [1.0, 0.5, 0.5, 1.0, 1.0],
-    [0.5, 0.5, 1.0, 0.5, 0.5, 1.0],
-    [1.5, 0.5, 1.0, 1.0],
     [2.0, 1.0, 1.0],
+    [3.0, 1.0],
+    [1.0, 1.0, 2.0],
+    [4.0],
   ];
   final phrase = <List<(double, int?)>>[];
   var idx = scale.length ~/ 2;
   for (var p = 0; p < 4; p++) {
-    final r = rhythms[(p + seed) % rhythms.length];
     final notes = <(double, int?)>[];
-    for (final d in r) {
-      idx = (idx + rng.nextInt(5) - 2).clamp(0, scale.length - 1);
-      notes.add((d, rng.nextDouble() < 0.12 ? null : idx));
+    for (final d in rhythms[p]) {
+      idx = (idx + rng.nextInt(3) - 1).clamp(0, scale.length - 1);
+      notes.add((d, rng.nextDouble() < 0.25 ? null : idx));
     }
     phrase.add(notes);
   }
@@ -46,74 +39,70 @@ void song(
   for (var i = 0; i < bars; i++) {
     final t0 = i * bar;
     final chord = progression[i];
-    final root = chord[0];
 
-    // Bass: eighth notes on the root, with the fifth for movement.
-    for (var e = 0; e < 8; e++) {
-      final n = (e == 3 || e == 7) ? chord[2] - 12 : root - 12;
-      tone(b, t0 + e * beat / 2, beat / 2 * 0.9, midi(n), midi(n), vol: drive ? 0.34 : 0.28, triangle: true, release: 0.02);
+    // Pad: the chord held for the whole bar, fading in and out.
+    for (final n in chord) {
+      tone(b, t0, bar, midi(n), midi(n), vol: 0.07, triangle: true, attack: 0.35, release: 0.45);
     }
 
-    // Arpeggio: sixteenth notes through the chord, an octave up.
-    for (var s = 0; s < 16; s++) {
-      final n = chord[s % 3] + 12 + (s % 6 >= 3 ? 12 : 0);
-      tone(b, t0 + s * beat / 4, beat / 4 * 0.8, midi(n), midi(n), vol: 0.06, duty: 0.125, release: 0.01);
+    // Bass: root on beats 1 and 3.
+    for (var q = 0; q < 4; q += 2) {
+      final n = chord[0] - 12;
+      tone(b, t0 + q * beat, beat * 1.8, midi(n), midi(n), vol: 0.16, triangle: true, attack: 0.02, release: 0.3);
+    }
+
+    // Arpeggio: soft eighth notes up through the chord.
+    for (var e = 0; e < 8; e++) {
+      final n = chord[e % 4] + 12;
+      tone(b, t0 + e * beat / 2, beat / 2 * 0.95, midi(n), midi(n), vol: 0.035, duty: 0.5, attack: 0.01, release: 0.12);
     }
 
     // Melody.
-    final notes = phrase[i % 4];
     var t = t0;
-    for (final (k, (d, si)) in notes.indexed) {
+    for (final (k, (d, si)) in phrase[i % 4].indexed) {
       if (si != null) {
         var n = scale[si] + 12;
-        // Variation on the second pass: the phrase ends higher.
-        if (i >= 4 && i % 4 == 3 && k == notes.length - 1) n += 5;
-        tone(b, t, d * beat * 0.92, midi(n), midi(n), vol: 0.13, duty: 0.25, vibrato: d >= 1 ? 5 : 0, release: 0.05);
+        if (i >= 4 && i % 4 == 3 && k == phrase[i % 4].length - 1) n += 2;
+        tone(b, t, d * beat * 0.95, midi(n), midi(n), vol: 0.06, triangle: true, vibrato: 4, attack: 0.04, release: 0.25);
       }
       t += d * beat;
     }
 
-    // Drums.
+    // A very quiet shaker on the off-beats.
     for (var q = 0; q < 4; q++) {
-      final tq = t0 + q * beat;
-      if (q == 0 || q == 2 || (drive && q == 3)) tone(b, tq, 0.09, 140, 45, vol: drive ? 0.45 : 0.3, triangle: true, release: 0.02);
-      if (q == 1 || q == 3) noise(b, tq, 0.09, vol: drive ? 0.22 : 0.12, hold0: 2, hold1: 4, decay: 7);
-      for (var h = 0; h < 2; h++) {
-        noise(b, tq + h * beat / 2, 0.025, vol: drive ? 0.06 : 0.035, decay: 9);
-      }
+      noise(b, t0 + (q + 0.5) * beat, 0.03, vol: 0.012, decay: 9);
     }
   }
 
-  // Normalise to leave a little headroom.
+  // Normalise, leaving plenty of headroom.
   var peak = 0.0;
   for (final v in b.s) {
     peak = math.max(peak, v.abs());
   }
   for (var i = 0; i < b.length; i++) {
-    b.s[i] = b.s[i] / peak * 0.85;
+    b.s[i] = b.s[i] / peak * 0.7;
   }
   writeWav(path, b);
 }
 
 void main() {
-  // C  G  Am  F, twice: hopeful, sunset.
-  const c = [60, 64, 67], g = [55, 59, 62], am = [57, 60, 64], f = [53, 57, 60];
+  // Fmaj7  Em7  Dm7  Cmaj7: warm and unhurried.
+  const fmaj7 = [53, 57, 60, 64], em7 = [52, 55, 59, 62], dm7 = [50, 53, 57, 60], cmaj7 = [48, 52, 55, 59];
   song(
     'assets/audio/music/menu.wav',
-    bpm: 96,
-    progression: [c, g, am, f, c, g, f, g],
-    scale: [48, 50, 52, 55, 57, 60, 62, 64, 67, 69],
-    seed: 3,
+    bpm: 72,
+    progression: [fmaj7, em7, dm7, cmaj7, fmaj7, em7, dm7, em7],
+    scale: [48, 50, 52, 55, 57, 60, 62, 64, 67],
+    seed: 5,
   );
 
-  // Dm  Bb  C  A, twice: tense and driving.
-  const dm = [50, 53, 57], bb = [46, 50, 53], cc = [48, 52, 55], a = [45, 49, 52];
+  // Am7  Fmaj7  Cmaj7  G6: calm, a little wistful for the long climb.
+  const am7 = [45, 48, 52, 55], fm = [41, 45, 48, 52], cm = [48, 52, 55, 59], g6 = [43, 47, 50, 52];
   song(
     'assets/audio/music/level.wav',
-    bpm: 132,
-    progression: [dm, bb, cc, a, dm, bb, cc, a, dm, dm, bb, a],
-    scale: [50, 53, 55, 57, 60, 62, 65, 67, 69],
-    seed: 11,
-    drive: true,
+    bpm: 76,
+    progression: [am7, fm, cm, g6, am7, fm, cm, g6],
+    scale: [45, 48, 50, 52, 55, 57, 60, 62, 64],
+    seed: 9,
   );
 }

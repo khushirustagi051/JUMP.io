@@ -16,6 +16,7 @@ Future<void> main() async {
     GameAudio.musicVolume = 0;
   }
   runApp(const JumpApp());
+  GameAudio.preload();
 }
 
 class JumpApp extends StatelessWidget {

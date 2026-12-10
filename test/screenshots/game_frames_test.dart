@@ -1,4 +1,4 @@
-﻿// Drives the real app and game and saves frames to build/frames/.
+// Drives the real app and game and saves frames to build/frames/.
 //
 //   flutter test test/screenshots/game_frames_test.dart --dart-define=SCREENSHOTS=true
 import 'dart:io';
@@ -57,7 +57,7 @@ void main() {
   });
 
   testWidgets('frames', skip: !_enabled, (tester) async {
-    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.physicalSize = const Size(1560, 720);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
 
@@ -78,63 +78,62 @@ void main() {
 
     // Walk right under the first ledge and charge.
     game.setRight(true);
-    await _play(tester, 1.1);
+    await _play(tester, 1.0);
     game.setRight(false);
     game.jumpPress();
     await _play(tester, 0.5);
     await _shoot(tester, '04_charging');
-    await _play(tester, 0.2);
+    await _play(tester, 0.15);
     game.jumpRelease();
     await _play(tester, 0.25);
     await _shoot(tester, '05_jump');
     await _play(tester, 1);
     await _shoot(tester, '06_landed');
 
-    // Walk off to the right onto the Fake Confidence tile and fall.
-    game.setRight(true);
-    await _play(tester, 0.6);
-    game.setRight(false);
-    await _play(tester, 1.5);
-    await _shoot(tester, '07_after_c');
-
-    // Teleport high up and drop to force a brutal death.
+    // Drop from high up for a brutal death.
     game.sim.hero
-      ..x = 172
-      ..y = -100
-      ..apexY = -100
+      ..x = 340
+      ..y = -150
+      ..apexY = -150
       ..grounded = false;
     await _play(tester, 1.4);
     await _shoot(tester, '08_death');
     expect(game.sim.dead, isTrue);
     expect(game.overlays.isActive(GameOverlays.death), isTrue);
-
     game.retryFromCheckpoint();
     await _play(tester, 0.5);
     await _shoot(tester, '09_retry_blood');
 
-    // Room 2 (ruins), near the fake finish.
+    // Room 2: the fake finish.
     game.sim.hero
-      ..x = 140
-      ..y = -300 + 105
-      ..apexY = -300 + 105
+      ..x = 165
+      ..y = -140
+      ..apexY = -140
       ..grounded = false;
     await _play(tester, 0.6);
     await _shoot(tester, '10_fake_finish');
     await _play(tester, 1.2);
     await _shoot(tester, '11_fake_finish_drop');
 
-    // Room 3 (depths) and the real finish.
+    // Room 3: the Long Game platform, landing on its right half.
     game.sim.hero
-      ..x = 82
-      ..y = -600 + 50
-      ..apexY = -600 + 50
+      ..x = 160
+      ..y = -260
+      ..apexY = -260
+      ..grounded = false;
+    await _play(tester, 0.5);
+    await _shoot(tester, '12_long_game');
+
+    // The real finish.
+    game.sim.hero
+      ..x = 67
+      ..y = -320
+      ..apexY = -320
       ..grounded = false;
     await _play(tester, 0.6);
-    await _shoot(tester, '12_depths_finish');
     await _play(tester, 1.6);
     await _shoot(tester, '13_level_complete');
     expect(game.result, isNotNull);
-
     game.pauseGame();
     await tester.pump();
     await _shoot(tester, '14_pause');
