@@ -1,12 +1,12 @@
 {
   "id": "level_03",
   "name": "Spin Doctor",
-  "note": "The Clockwork Cathedral. Map: start (0,0) -> right (1,0) -> up the bell shaft (1,1) -> up (1,2) -> left (0,2) to the finish. Spin Cycle planks over spikes (hop off within 0.4 s), a low-gravity shaft that lifts you two screens, and a gravity troll under ceiling spikes before the finish (only a small hop is safe).",
+  "note": "The Clockwork Cathedral. Map: start (0,0) -> right (1,0) -> up the bell shaft (1,1) -> up (1,2) -> left (0,2) to the finish. Spin Cycle planks over spikes (hop off within 0.5 s), a low-gravity shaft that lifts you two screens, and a gravity troll under ceiling spikes before the finish (only a small hop is safe).",
   "minTimeMs": 12000,
   "parTimeMs": 110000,
   "deathTarget": 18,
   "params": {
-    "R": { "pushAfterMs": 400 },
+    "R": { "pushAfterMs": 500 },
     "G": { "gravity": 0.5 },
     "B": { "triggerPx": 36 }
   },
