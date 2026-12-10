@@ -1,25 +1,37 @@
-// PLACEHOLDER, OWNED BY PERSON B, who replaces it with the real app shell.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-void main() => runApp(const JumpApp());
+import 'contracts/audio.dart';
+import 'data/progress.dart';
+import 'ui/screens/title_screen.dart';
+import 'ui/style.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  final progress = await Progress.load();
+  if (!progress.soundOn) {
+    GameAudio.sfxVolume = 0;
+    GameAudio.musicVolume = 0;
+  }
+  runApp(const JumpApp());
+}
 
 class JumpApp extends StatelessWidget {
   const JumpApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       title: 'JUMP',
-      home: Scaffold(
-        backgroundColor: Color(0xFF1A1C2C),
-        body: Center(
-          child: Text(
-            'JUMP\nskeleton',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'PressStart2P', color: Color(0xFFFFCD75)),
-          ),
-        ),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        fontFamily: 'PressStart2P',
+        scaffoldBackgroundColor: Ui.ink,
+        colorScheme: const ColorScheme.dark(primary: Ui.gold, surface: Ui.ink),
       ),
+      home: const TitleScreen(),
     );
   }
 }

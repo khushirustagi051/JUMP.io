@@ -1,0 +1,167 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../contracts/audio.dart';
+import '../../contracts/levels.dart';
+import '../../data/progress.dart';
+import '../live_scene.dart';
+import '../style.dart';
+import 'game_screen.dart';
+import 'title_screen.dart';
+
+/// What the level select knows about a level file.
+class _Card {
+  const _Card(this.info, this.name, this.biome, {this.built = true});
+  final LevelInfo info;
+  final String name;
+  final String biome;
+  final bool built;
+}
+
+class LevelSelectScreen extends StatefulWidget {
+  const LevelSelectScreen({super.key});
+
+  @override
+  State<LevelSelectScreen> createState() => _LevelSelectScreenState();
+}
+
+class _LevelSelectScreenState extends State<LevelSelectScreen> {
+  List<_Card>? _cards;
+  Progress? _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final progress = await Progress.load();
+    final cards = <_Card>[];
+    for (final info in levelCatalog) {
+      try {
+        final j = jsonDecode(await rootBundle.loadString('assets/levels/${info.id}.json')) as Map<String, dynamic>;
+        final rooms = (j['rooms'] as List).cast<Map>();
+        final biome = (rooms.first['biome'] ?? j['biome'] ?? 'meadow') as String;
+        cards.add(_Card(info, (j['name'] as String?) ?? info.name, biome));
+      } catch (_) {
+        cards.add(_Card(info, info.name, 'meadow', built: false));
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _cards = cards;
+        _progress = progress;
+      });
+    }
+  }
+
+  static String _biomeName(String b) => switch (b) {
+        'ruins' => 'FALLEN KINGDOM',
+        'depths' => 'HOLLOW DEPTHS',
+        _ => 'SUNSET MEADOW',
+      };
+
+  static Color _accent(String b) => switch (b) {
+        'ruins' => const Color(0xFFC08098),
+        'depths' => Ui.violet,
+        _ => const Color(0xFFFFA55C),
+      };
+
+  Future<void> _play(_Card c) async {
+    GameAudio.play(Sfx.uiTap);
+    await Navigator.of(context).push(fadeRoute(GameScreen(level: c.info)));
+    GameAudio.playMusic(Music.menu);
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = _cards;
+    final progress = _progress;
+    _Card? next;
+    if (cards != null && progress != null) {
+      for (final c in cards) {
+        if (c.built && c.info.index <= progress.unlocked) next = c;
+      }
+    }
+    return Scaffold(
+      backgroundColor: Ui.ink,
+      body: Stack(fit: StackFit.expand, children: [
+        const LiveScene(build: MenuScenes.ruins),
+        Container(color: const Color(0x99000000)),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                GestureDetector(
+                  onTap: () => Navigator.of(context).pop(),
+                  child: const Padding(padding: EdgeInsets.only(right: 16), child: PxText('<', 20)),
+                ),
+                const PxText('THE CLIMB', 20, color: Ui.gold),
+              ]),
+              const SizedBox(height: 26),
+              if (cards == null || progress == null)
+                const Expanded(child: Center(child: PxText('...', 14)))
+              else
+                Expanded(
+                  child: ListView(children: [
+                    for (final c in cards) _card(c, progress),
+                  ]),
+                ),
+              if (next != null) ...[
+                const SizedBox(height: 12),
+                PxButton(progress!.best(next.info.id) == null ? 'PLAY' : 'CONTINUE', primary: true, onTap: () => _play(next!)),
+              ],
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _card(_Card c, Progress progress) {
+    final locked = !c.built || c.info.index > progress.unlocked;
+    final best = progress.best(c.info.id);
+    final accent = _accent(c.biome);
+    final n = (c.info.index + 1).toString().padLeft(2, '0');
+    final sub = !c.built
+        ? 'COMING SOON'
+        : (best == null ? _biomeName(c.biome) : '${formatTime(best.timeMs)}  ·  ${best.deaths} DEATHS');
+    return GestureDetector(
+      onTap: locked ? null : () => _play(c),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: locked ? const Color(0xAA07060F) : const Color(0xBB0B0910),
+          border: Border.all(color: locked ? Ui.locked : accent, width: 2),
+        ),
+        child: Row(children: [
+          PxText(n, 18, color: locked ? Ui.locked : accent),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PxText(locked && c.built ? '? ? ?' : c.name.toUpperCase(), 9, color: locked ? Ui.lockedText : Ui.white),
+              const SizedBox(height: 7),
+              PxText(sub, 7, color: locked ? Ui.lockedText : Ui.dim),
+            ]),
+          ),
+          if (!locked)
+            Row(children: [
+              for (var i = 0; i < 3; i++)
+                Container(
+                  margin: const EdgeInsets.only(left: 3),
+                  width: 10,
+                  height: 10,
+                  color: i < (best?.stars ?? 0) ? Ui.gold : Ui.locked,
+                ),
+            ]),
+        ]),
+      ),
+    );
+  }
+}

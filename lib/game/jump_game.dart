@@ -106,7 +106,9 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     final cause = sim.deathCause ?? DeathCause.fell;
     _lastDeathCause.value = cause;
     callbacks.onDeath?.call(cause, _deaths.value);
-    overlays.add(GameOverlays.death);
+    overlays
+      ..remove(GameOverlays.controls)
+      ..add(GameOverlays.death);
   }
 
   void _onCheckpoint(int i) {
@@ -286,7 +288,9 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
   void retryFromCheckpoint() {
     if (!_loaded) return;
     sim.retry();
-    overlays.remove(GameOverlays.death);
+    overlays
+      ..remove(GameOverlays.death)
+      ..add(GameOverlays.controls);
     _camSnap = true;
   }
 

@@ -216,6 +216,8 @@ class GameWorld {
     lockFor = 0;
     _blame = null;
     jumpHeld = false;
+    left = false;
+    right = false;
   }
 
   /// Back to the very start: checkpoints and blood are forgotten too.
