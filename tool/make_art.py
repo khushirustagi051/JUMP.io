@@ -191,7 +191,70 @@ def hero():
     return {'atlas': 'assets/images/art/hero.png', 'frames': meta}
 
 
-manifest = {'biomes': {}, 'hero': hero()}
+def cleaned(name, cut=160):
+    im = Image.open(os.path.join(SRC, name)).convert('RGBA')
+    r, g, b, a = im.split()
+    a = a.point(lambda v: 255 if v >= cut else 0)
+    im = Image.merge('RGBA', (r, g, b, a))
+    return im.crop(im.getbbox())
+
+
+def spikes():
+    # A strip of stone spikes. One spike (with its stone below) tiles along
+    # any width; the stone's top edge is where the platform surface is.
+    im = cleaned('spikes.png')
+    w, h = im.size
+    a = im.getchannel('A').load()
+    surface = 0
+    for y in range(h):
+        if sum(1 for x in range(w) if a[x, y]) >= 0.8 * w:
+            surface = y
+            break
+    # Count the spikes along a row a third of the way down the cones.
+    row = max(1, surface // 3)
+    runs, inside = 0, False
+    for x in range(w):
+        if a[x, row] and not inside:
+            runs += 1
+        inside = bool(a[x, row])
+    pitch = w / max(1, runs)
+    unit = [round(pitch * (runs // 2)), round(pitch)]
+    im.save(os.path.join(OUT, 'spikes.png'), optimize=True)
+    print(f'spikes: {runs} cones, pitch {pitch:.0f}px, surface at {surface}px of {h}')
+    return {'file': 'assets/images/art/spikes.png', 'size': [w, h], 'surface': surface, 'unit': unit}
+
+
+def flag():
+    # The flag and its pole, without the platform under it.
+    im = cleaned('flag.png')
+    w, h = im.size
+    a = im.getchannel('A').load()
+    top = h
+    for y in range(h):
+        if sum(1 for x in range(w) if a[x, y]) >= 0.45 * w:
+            top = y
+            break
+    im = im.crop((0, 0, w, top + 2))
+    im = im.crop(im.getbbox())
+    w, h = im.size
+    a = im.getchannel('A').load()
+    # The pole: the leftmost solid run on rows below the cloth.
+    centres = []
+    for y in range(int(h * 0.7), int(h * 0.85)):
+        xs = [x for x in range(w) if a[x, y]]
+        if not xs:
+            continue
+        x1 = xs[0]
+        while x1 + 1 < w and a[x1 + 1, y]:
+            x1 += 1
+        centres.append((xs[0] + x1) / 2)
+    ax = sum(centres) / len(centres) if centres else w / 2
+    im.save(os.path.join(OUT, 'flag.png'), optimize=True)
+    print(f'flag: {w}x{h}, pole base at x={ax:.0f}')
+    return {'file': 'assets/images/art/flag.png', 'size': [w, h], 'anchor': [round(ax, 1), h]}
+
+
+manifest = {'biomes': {}, 'hero': hero(), 'spikes': spikes(), 'flag': flag()}
 for biome in ['kingdom', 'blue', 'depths']:
     manifest['biomes'][biome] = {**backdrop(biome), **platform_sheet(biome)}
 with open(os.path.join(OUT, 'art.json'), 'w') as f:

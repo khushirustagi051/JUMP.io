@@ -115,7 +115,10 @@ abstract final class Backdrop {
     // Front range with sunlit rims.
     final heights = <double>[];
     for (var x = 0; x <= w; x++) {
-      heights.add((h * 0.68 - 26 * math.sin(x * 0.03 + p3).abs() - 9 * math.sin(x * 0.11 + p1) - 4 * math.sin(x * 0.37)).roundToDouble());
+      heights.add(
+        (h * 0.68 - 26 * math.sin(x * 0.03 + p3).abs() - 9 * math.sin(x * 0.11 + p1) - 4 * math.sin(x * 0.37))
+            .roundToDouble(),
+      );
     }
     final sunPx = b.sunX * w;
     for (var x = 0; x < w; x++) {

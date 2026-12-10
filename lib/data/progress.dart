@@ -29,6 +29,7 @@ class Progress {
     final d = discovered;
     if (d.add(code)) await _prefs.setStringList('journal', d.toList());
   }
+
   Future<void> setSound(bool on) => _prefs.setBool('sound', on);
 
   LevelBest? best(String levelId) {

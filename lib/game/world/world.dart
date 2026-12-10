@@ -76,8 +76,7 @@ class Body {
 
   /// Solid horizontal range, which shrinks for a Half Gone tile.
   double get solidLeft => code == TileCode.halfGone && state == 2 && view.keepRight ? left + def.w / 2 : left;
-  double get solidRight =>
-      code == TileCode.halfGone && state == 2 && !view.keepRight ? left + def.w / 2 : left + def.w;
+  double get solidRight => code == TileCode.halfGone && state == 2 && !view.keepRight ? left + def.w / 2 : left + def.w;
 }
 
 class HeroState {
@@ -226,32 +225,39 @@ class GameWorld {
 
   /// Dust puffs: (x, y, radius, opacity).
   List<(double, double, double, double)> dustViews() => [
-        for (final d in _dust) (d.x, d.y, d.r * (1 + d.age * 2.2), 0.55 * (1 - d.age / _Dust.life)),
-      ];
+    for (final d in _dust) (d.x, d.y, d.r * (1 + d.age * 2.2), 0.55 * (1 - d.age / _Dust.life)),
+  ];
 
   void _puff(double x, double y, int n, double spread) {
     final rng = Rng((time * 1000).toInt() + n);
     for (var i = 0; i < n; i++) {
       final side = i.isEven ? 1 : -1;
-      _dust.add(_Dust(x + side * rng.range(1, 4), y - rng.range(0, 2), side * rng.range(10, spread), -rng.range(4, 16), rng.range(1.2, 2.4)));
+      _dust.add(
+        _Dust(
+          x + side * rng.range(1, 4),
+          y - rng.range(0, 2),
+          side * rng.range(10, spread),
+          -rng.range(4, 16),
+          rng.range(1.2, 2.4),
+        ),
+      );
     }
     if (_dust.length > 60) _dust.removeRange(0, _dust.length - 60);
   }
 
   /// Blood that can be seen right now.
   List<Splat> get splats => [
-        for (final m in _marks)
-          if (_shown(m.on)) Splat((m.on?.left ?? 0) + m.dx, m.y, m.w, drip: m.drip),
-      ];
+    for (final m in _marks)
+      if (_shown(m.on)) Splat((m.on?.left ?? 0) + m.dx, m.y, m.w, drip: m.drip),
+  ];
 
   /// Bodies of earlier attempts: (x, bottom y, facing).
   List<(double, double, int)> corpses() => [
-        for (final c in _corpses)
-          if (c.on == null || _shown(c.on)) (c.on == null ? c.x : c.on!.left + c.dx, c.y, c.facing),
-      ];
+    for (final c in _corpses)
+      if (c.on == null || _shown(c.on)) (c.on == null ? c.x : c.on!.left + c.dx, c.y, c.facing),
+  ];
 
-  static bool _shown(Body? b) =>
-      b == null || (b.solid && b.view.crumble == 0 && b.view.spin == 0 && !b.view.hidden);
+  static bool _shown(Body? b) => b == null || (b.solid && b.view.crumble == 0 && b.view.spin == 0 && !b.view.hidden);
 
   /// Adds blood on [on] (clipped to its edges), or loose if [on] is null.
   void _bleed(Body? on, double x, double y, double w, {double drip = 0}) {
@@ -264,6 +270,7 @@ class GameWorld {
     }
     if (_marks.length > 200) _marks.removeAt(0);
   }
+
   final List<_Gib> _gibs = [];
   final HeroState hero = HeroState();
 
@@ -719,7 +726,8 @@ class GameWorld {
   }
 
   void _act(PatternGroup g, Map<String, dynamic> r) {
-    final targets = ((r['target'] ?? r['cells']) as List?)?.cast<num>().map((n) => n.toInt()) ??
+    final targets =
+        ((r['target'] ?? r['cells']) as List?)?.cast<num>().map((n) => n.toInt()) ??
         List.generate(g.cells.length, (i) => i);
     for (final t in targets) {
       if (t < 0 || t >= g.cells.length) continue;
@@ -814,7 +822,10 @@ class GameWorld {
         }
         final sp = c.view.spikes, bl = c.view.bloody;
         var j = i;
-        while (j + 1 < n && g.cells[j + 1].solid && g.cells[j + 1].view.spikes == sp && g.cells[j + 1].view.bloody == bl) {
+        while (j + 1 < n &&
+            g.cells[j + 1].solid &&
+            g.cells[j + 1].view.spikes == sp &&
+            g.cells[j + 1].view.bloody == bl) {
           j++;
         }
         final d = c.def;
@@ -1203,10 +1214,10 @@ class GameWorld {
       pose = h.charging
           ? HeroPose.charge
           : h.getUpFor > 0
-              ? HeroPose.getUp
-              : h.landFor > 0
-                  ? HeroPose.land
-                  : (h.vx != 0 ? HeroPose.walk : HeroPose.idle);
+          ? HeroPose.getUp
+          : h.landFor > 0
+          ? HeroPose.land
+          : (h.vx != 0 ? HeroPose.walk : HeroPose.idle);
     } else if (h.vy < -70) {
       pose = HeroPose.jump;
     } else if (h.vy < 70) {
@@ -1220,8 +1231,8 @@ class GameWorld {
   Biome biomeOf(int roomIndex) => biomeNamed(level.rooms[roomIndex].biome);
 
   static Biome biomeNamed(String name) => switch (name) {
-        'ruins' || 'blue' => Biome.ruins,
-        'depths' => Biome.depths,
-        _ => Biome.meadow,
-      };
+    'ruins' || 'blue' => Biome.ruins,
+    'depths' => Biome.depths,
+    _ => Biome.meadow,
+  };
 }

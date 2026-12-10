@@ -61,10 +61,7 @@ enum DeathCause {
 /// Player settings the game needs. The app owns and saves them.
 @immutable
 class GameSettings {
-  const GameSettings({
-    this.hapticsEnabled = true,
-    this.screenShakeEnabled = true,
-  });
+  const GameSettings({this.hapticsEnabled = true, this.screenShakeEnabled = true});
 
   final bool hapticsEnabled;
   final bool screenShakeEnabled;
@@ -73,12 +70,7 @@ class GameSettings {
 /// A finished level, handed to the app for saving.
 @immutable
 class RunResult {
-  const RunResult({
-    required this.levelId,
-    required this.timeMs,
-    required this.deaths,
-    required this.checkpointsUsed,
-  });
+  const RunResult({required this.levelId, required this.timeMs, required this.deaths, required this.checkpointsUsed});
 
   final String levelId;
   final int timeMs;
@@ -89,12 +81,7 @@ class RunResult {
 /// Events the game reports to the app. All optional.
 @immutable
 class GameCallbacks {
-  const GameCallbacks({
-    this.onDeath,
-    this.onCheckpoint,
-    this.onTrapDiscovered,
-    this.onLevelComplete,
-  });
+  const GameCallbacks({this.onDeath, this.onCheckpoint, this.onTrapDiscovered, this.onLevelComplete});
 
   final void Function(DeathCause cause, int deathsThisRun)? onDeath;
   final void Function(int checkpointIndex)? onCheckpoint;

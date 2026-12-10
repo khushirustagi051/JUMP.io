@@ -12,6 +12,7 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await ArtAssets.load();
+  await TitleArt.load();
   final progress = await Progress.load();
   if (!progress.soundOn) {
     GameAudio.sfxVolume = 0;
@@ -30,7 +31,7 @@ class JumpApp extends StatelessWidget {
       title: 'JUMP',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        fontFamily: 'PressStart2P',
+        fontFamily: 'Cinzel',
         scaffoldBackgroundColor: Ui.ink,
         colorScheme: const ColorScheme.dark(primary: Ui.gold, surface: Ui.ink),
       ),

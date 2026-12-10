@@ -56,6 +56,8 @@ void main() {
     GameAudio.musicVolume = 0;
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
+    final cinzel = FontLoader('Cinzel')..addFont(rootBundle.load('assets/fonts/Cinzel.ttf'));
+    await cinzel.load();
   });
 
   testWidgets('frames', skip: !_enabled, (tester) async {
@@ -63,11 +65,16 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.runAsync(ArtAssets.load);
+    await tester.runAsync(TitleArt.load);
     expect(ArtAssets.instance, isNotNull);
 
     await tester.pumpWidget(_wrap(const TitleScreen()));
-    await _play(tester, 0.5);
-    await _shoot(tester, '01_title');
+    await _play(tester, 1.2);
+    await _shoot(tester, '01a_title_fade');
+    await _play(tester, 3.2);
+    await _shoot(tester, '01b_title_logo');
+    await _play(tester, 4.0);
+    await _shoot(tester, '01c_title_full');
 
     await tester.pumpWidget(_wrap(const LevelSelectScreen()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));

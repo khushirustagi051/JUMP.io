@@ -1,0 +1,47 @@
+{
+ "size": [
+  1672,
+  941
+ ],
+ "layers": {
+  "logo": {
+   "file": "assets/images/art/title_logo.png",
+   "at": [
+    468,
+    17
+   ],
+   "size": [
+    725,
+    428
+   ]
+  },
+  "sub": {
+   "file": "assets/images/art/title_sub.png",
+   "at": [
+    520,
+    445
+   ],
+   "size": [
+    630,
+    43
+   ]
+  },
+  "tap": {
+   "file": "assets/images/art/title_tap.png",
+   "at": [
+    602,
+    667
+   ],
+   "size": [
+    465,
+    30
+   ]
+  }
+ },
+ "hero": {
+  "x": 705,
+  "y": 810,
+  "height": 83
+ },
+ "plate": "assets/images/art/title_plate.jpg"
+}

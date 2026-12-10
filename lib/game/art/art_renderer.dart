@@ -60,6 +60,7 @@ class ArtRenderer implements WorldRenderer {
     final scale = math.min(screen.width / w, screen.height / h);
     final pw = (w * scale).round(), ph = (h * scale).round();
     final biome = art.forBiome(s.biome.name);
+    _tintFor(s.biome.name);
 
     canvas.save();
     canvas.translate((screen.width - pw) / 2, (screen.height - ph) / 2);
@@ -135,11 +136,12 @@ class ArtRenderer implements WorldRenderer {
       ]);
     c.drawImageRect(img, src, Rect.fromLTWH(0, 0, pw.toDouble(), ph.toDouble()), soft);
     final dim = Paint()
-      ..shader = ui.Gradient.linear(Offset.zero, Offset(0, ph.toDouble()), [
-        const Color(0x33000000),
-        const Color(0x1A000000),
-        const Color(0x66000000),
-      ], [0, 0.5, 1]);
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(0, ph.toDouble()),
+        [const Color(0x33000000), const Color(0x1A000000), const Color(0x66000000)],
+        [0, 0.5, 1],
+      );
     c.drawRect(Rect.fromLTWH(0, 0, pw.toDouble(), ph.toDouble()), dim);
     final pic = rec.endRecording();
     _bg = pic.toImageSync(pw, ph);
@@ -149,11 +151,12 @@ class ArtRenderer implements WorldRenderer {
   }
 
   void _vignette(Canvas c, double w, double h) {
-    _p.shader = ui.Gradient.radial(Offset(w / 2, h / 2), w * 0.72, [
-      const Color(0x00000000),
-      const Color(0x00000000),
-      const Color(0x73000000),
-    ], [0, 0.6, 1]);
+    _p.shader = ui.Gradient.radial(
+      Offset(w / 2, h / 2),
+      w * 0.72,
+      [const Color(0x00000000), const Color(0x00000000), const Color(0x73000000)],
+      [0, 0.6, 1],
+    );
     c.drawRect(Rect.fromLTWH(0, 0, w, h), _p);
     _p.shader = null;
   }
@@ -168,7 +171,8 @@ class ArtRenderer implements WorldRenderer {
     final n = math.max(1, (w / (widest * 1.15)).ceil());
     final each = w / n;
     // Rank by how little stretching each piece needs; vary among the best two.
-    final ranked = [...plats]..sort((a, c) {
+    final ranked = [...plats]
+      ..sort((a, c) {
         double cost(PlatSprite p) => (math.log(each / (p.slab * _platScale))).abs();
         return cost(a).compareTo(cost(c));
       });
@@ -193,6 +197,10 @@ class ArtRenderer implements WorldRenderer {
       _wall(c, b, p);
       return;
     }
+    if (p.trap == TileCode.spikes && art.spikes != null) {
+      _spikeStrip(c, p);
+      return;
+    }
     if (p.trap == TileCode.spinCycle && p.spin != 0) {
       c.save();
       c.translate(p.x + p.w / 2, p.y + 2);
@@ -207,7 +215,132 @@ class ArtRenderer implements WorldRenderer {
     } else {
       _crumbled(c, b, p);
     }
-    if (p.trap == TileCode.delayedTroll || p.spikes > 0) _spikes(c, p);
+    if (p.trap == TileCode.delayedTroll || p.spikes > 0) {
+      if (art.spikes != null) {
+        _popSpikes(c, p);
+      } else {
+        _spikes(c, p);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ spikes
+
+  /// World units per spike-sheet pixel: a spike stands 11 units tall.
+  double get _spikeK => 11 / art.spikes!.surface;
+
+  /// The spikes are carved from Fallen Kingdom stone; tint them per biome.
+  Paint get _spikePaint => _spikeTint;
+  Paint _spikeTint = Paint()..filterQuality = FilterQuality.low;
+  String _spikeBiome = '';
+  void _tintFor(String biome) {
+    if (biome == _spikeBiome) return;
+    _spikeBiome = biome;
+    _spikeTint = Paint()
+      ..filterQuality = FilterQuality.low
+      ..colorFilter = switch (biome) {
+        'Blue Ruins' => const ColorFilter.matrix(<double>[
+          0.4,
+          0.05,
+          0,
+          0,
+          0,
+          0,
+          0.72,
+          0.08,
+          0,
+          0,
+          0.05,
+          0.25,
+          1.05,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]),
+        'Hollow Depths' => const ColorFilter.matrix(<double>[
+          0.8,
+          0,
+          0.05,
+          0,
+          0,
+          0,
+          0.55,
+          0,
+          0,
+          0,
+          0.1,
+          0,
+          1.0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]),
+        _ => null,
+      };
+  }
+
+  /// A spike floor: the stone strip with spikes, one spike at a time.
+  void _spikeStrip(Canvas c, Plat p) {
+    final sp = art.spikes!;
+    final (ux, uw) = sp.unit!;
+    final k = _spikeK;
+    final n = math.max(1, (p.w / (uw * k)).round());
+    final each = p.w / n;
+    final src = Rect.fromLTWH(ux, 0, uw, sp.image.height.toDouble());
+    for (var i = 0; i < n; i++) {
+      c.drawImageRect(
+        sp.image,
+        src,
+        Rect.fromLTWH(p.x + p.slide + i * each, p.y - sp.surface * k, each, sp.image.height * k),
+        _spikePaint,
+      );
+      if (p.bloody) _bloodTip(c, p.x + p.slide + i * each + each / 2, p.y - sp.surface * k);
+    }
+  }
+
+  /// Spikes shooting up out of a platform (Delayed Troll, Long Game).
+  void _popSpikes(Canvas c, Plat p) {
+    final sp = art.spikes!;
+    final (ux, uw) = sp.unit!;
+    final k = _spikeK;
+    final h = sp.surface * k * p.spikes;
+    if (h < 0.5) return;
+    final n = math.max(1, (p.w / (uw * k)).round());
+    final each = p.w / n;
+    final src = Rect.fromLTWH(ux, 0, uw, sp.surface);
+    for (var i = 0; i < n; i++) {
+      final x = p.x + p.slide + i * each;
+      c.save();
+      c.clipRect(Rect.fromLTWH(x, p.y - h, each, h + 0.5));
+      c.drawImageRect(
+        sp.image,
+        src,
+        Rect.fromLTWH(x, p.y - sp.surface * k + (sp.surface * k - h), each, sp.surface * k),
+        _spikePaint,
+      );
+      c.restore();
+      if (p.bloody && p.spikes >= 1) _bloodTip(c, x + each / 2, p.y - sp.surface * k);
+    }
+  }
+
+  void _bloodTip(Canvas c, double x, double y) {
+    c.drawPath(
+      Path()
+        ..moveTo(x - 1.2, y + 3.5)
+        ..lineTo(x, y + 0.3)
+        ..lineTo(x + 1.2, y + 3.5)
+        ..close(),
+      _p..color = const Color(0xFF9A1226),
+    );
+    c.drawCircle(Offset(x + 0.5, y + 5), 0.6, _p);
   }
 
   void _crumbled(Canvas c, BiomeArt b, Plat p) {
@@ -289,6 +422,22 @@ class ArtRenderer implements WorldRenderer {
   }
 
   void _flag(Canvas c, double x, double y, double time) {
+    final fl = art.flag;
+    if (fl != null) {
+      // The asset-book flag: 32 units tall, pole planted at (x, y).
+      final k = 32 / fl.image.height;
+      _p.shader = ui.Gradient.radial(Offset(x + 8, y - 20), 20, [const Color(0x44FFE29A), const Color(0x00FFE29A)]);
+      c.drawCircle(Offset(x + 8, y - 20), 20, _p);
+      _p.shader = null;
+      final img = fl.image;
+      c.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        Rect.fromLTWH(x + 0.7 - fl.anchor.dx * k, y - fl.anchor.dy * k + 1, img.width * k, img.height * k),
+        _img,
+      );
+      return;
+    }
     _p.shader = ui.Gradient.radial(Offset(x + 6, y - 22), 18, [const Color(0x55FFE29A), const Color(0x00FFE29A)]);
     c.drawCircle(Offset(x + 6, y - 22), 18, _p);
     _p.shader = null;
@@ -307,11 +456,12 @@ class ArtRenderer implements WorldRenderer {
 
   void _gravityZone(Canvas c, (double, double, double, double) z, double time) {
     final (x, y, w, h) = z;
-    _p.shader = ui.Gradient.linear(Offset(x, 0), Offset(x + w, 0), [
-      const Color(0x0086E8FF),
-      const Color(0x2286E8FF),
-      const Color(0x0086E8FF),
-    ], [0, 0.5, 1]);
+    _p.shader = ui.Gradient.linear(
+      Offset(x, 0),
+      Offset(x + w, 0),
+      [const Color(0x0086E8FF), const Color(0x2286E8FF), const Color(0x0086E8FF)],
+      [0, 0.5, 1],
+    );
     c.drawRect(Rect.fromLTWH(x, y, w, h), _p);
     _p.shader = null;
     for (var i = 0; i < 14; i++) {
@@ -324,17 +474,17 @@ class ArtRenderer implements WorldRenderer {
   // --------------------------------------------------------------- hero
 
   String _frame(HeroView h, double time) => switch (h.pose) {
-        HeroPose.idle => 'idle${(time * 5).floor() % 4}',
-        HeroPose.walk => 'walk${(time * 11).floor() % 4}',
-        HeroPose.charge => h.charge < 0.25 ? 'crouch' : 'charge',
-        HeroPose.jump => 'jump',
-        HeroPose.apex => 'apex',
-        HeroPose.fall => 'fall',
-        HeroPose.fallLong => 'fallLong',
-        HeroPose.land => 'land',
-        HeroPose.getUp => 'getUp',
-        HeroPose.victory => 'victory',
-      };
+    HeroPose.idle => 'idle${(time * 5).floor() % 4}',
+    HeroPose.walk => 'walk${(time * 11).floor() % 4}',
+    HeroPose.charge => h.charge < 0.25 ? 'crouch' : 'charge',
+    HeroPose.jump => 'jump',
+    HeroPose.apex => 'apex',
+    HeroPose.fall => 'fall',
+    HeroPose.fallLong => 'fallLong',
+    HeroPose.land => 'land',
+    HeroPose.getUp => 'getUp',
+    HeroPose.victory => 'victory',
+  };
 
   void _hero(Canvas c, HeroView h, double time) {
     final f = art.hero[_frame(h, time)] ?? art.hero['idle0']!;
@@ -351,10 +501,15 @@ class ArtRenderer implements WorldRenderer {
     c.restore();
     if (h.pose == HeroPose.charge && h.charge > 0) {
       final r = Rect.fromLTWH(h.x - 8, h.y - 26, 16, 2.4);
-      c.drawRRect(RRect.fromRectAndRadius(r.inflate(0.6), const Radius.circular(1.6)), _p..color = const Color(0xCC0B0910));
+      c.drawRRect(
+        RRect.fromRectAndRadius(r.inflate(0.6), const Radius.circular(1.6)),
+        _p..color = const Color(0xCC0B0910),
+      );
       final col = Color.lerp(const Color(0xFFFFE08A), const Color(0xFFFF4A3A), h.charge)!;
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(r.left, r.top, r.width * h.charge, r.height), const Radius.circular(1.2)),
-          _p..color = col);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(r.left, r.top, r.width * h.charge, r.height), const Radius.circular(1.2)),
+        _p..color = col,
+      );
     }
   }
 
@@ -368,7 +523,12 @@ class ArtRenderer implements WorldRenderer {
     if (facing < 0) c.scale(-1, 1);
     // Thinner than the sheet's pose, to match his usual build.
     const kx = k * 0.85, ky = k * 0.72;
-    c.drawImageRect(art.heroAtlas, f.src, Rect.fromLTWH(-f.anchor.dx * kx, -f.anchor.dy * ky, f.src.width * kx, f.src.height * ky), _dead);
+    c.drawImageRect(
+      art.heroAtlas,
+      f.src,
+      Rect.fromLTWH(-f.anchor.dx * kx, -f.anchor.dy * ky, f.src.width * kx, f.src.height * ky),
+      _dead,
+    );
     c.restore();
   }
 
@@ -392,8 +552,10 @@ class ArtRenderer implements WorldRenderer {
     if (g.kind == 3) {
       c.drawCircle(Offset(g.x, g.y), g.size * 0.55, _p..color = col);
     } else {
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(g.x, g.y, g.size, g.size * 0.8), Radius.circular(g.size * 0.3)),
-          _p..color = col);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(g.x, g.y, g.size, g.size * 0.8), Radius.circular(g.size * 0.3)),
+        _p..color = col,
+      );
     }
   }
 
@@ -415,10 +577,20 @@ class ArtRenderer implements WorldRenderer {
 
   void _drawText(Canvas c, String text, double w, double y) {
     TextPainter painter(Color col) => TextPainter(
-          text: TextSpan(text: text, style: TextStyle(fontFamily: 'PressStart2P', fontSize: 8, color: col, height: 1)),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: w - 8);
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'Cinzel',
+          fontSize: 11,
+          fontVariations: const [ui.FontVariation('wght', 700)],
+          letterSpacing: 1.6,
+          color: col,
+          height: 1,
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: w - 8);
     final tp = _text.putIfAbsent(text, () => painter(const Color(0xFFFFE29A)));
     final sh = _text.putIfAbsent('$text|s', () => painter(const Color(0xFF0B0910)));
     final x = ((w - tp.width) / 2).roundToDouble();

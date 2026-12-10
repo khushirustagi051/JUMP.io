@@ -35,8 +35,7 @@ abstract final class Props {
       return;
     }
     if (p.trap == TileCode.betrayal && p.slide != 0) _speedLines(g, b, p);
-    final crumbling = p.crumble > 0 &&
-        (p.trap == TileCode.fakeConfidence || p.trap == TileCode.halfGone);
+    final crumbling = p.crumble > 0 && (p.trap == TileCode.fakeConfidence || p.trap == TileCode.halfGone);
     if (!crumbling) {
       _body(g, b, Plat(p.x + p.slide, p.y, p.w, p.h, seed: p.seed), time);
     } else {
@@ -325,7 +324,12 @@ abstract final class Props {
           final fx = x + rng.range(-6, 6);
           final fh = rng.irange(2, 4).toDouble();
           g.rect(fx, y - fh, 1, fh, b.top);
-          final petal = [const Color(0xFFFF7A9A), const Color(0xFFFFE08A), const Color(0xFFFFFFFF), const Color(0xFFB08AFF)][rng.irange(0, 3)];
+          final petal = [
+            const Color(0xFFFF7A9A),
+            const Color(0xFFFFE08A),
+            const Color(0xFFFFFFFF),
+            const Color(0xFFB08AFF),
+          ][rng.irange(0, 3)];
           g.dot(fx, y - fh - 1, petal);
           if (rng.chance(0.5)) g.dot(fx + 1, y - fh, petal);
         }

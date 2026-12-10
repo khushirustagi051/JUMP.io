@@ -202,13 +202,13 @@ class SideRenderer implements WorldRenderer {
 
   void _drawText(Canvas c, String text, double size, Color color, int w, double y) {
     TextPainter painter(Color col) => TextPainter(
-          text: TextSpan(
-            text: text,
-            style: TextStyle(fontFamily: 'PressStart2P', fontSize: size, color: col, height: 1),
-          ),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: w - 8);
+      text: TextSpan(
+        text: text,
+        style: TextStyle(fontFamily: 'PressStart2P', fontSize: size, color: col, height: 1),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: w - 8);
     final key = '$text|$size|${color.toARGB32()}';
     final tp = _text.putIfAbsent(key, () => painter(color));
     final shadow = _text.putIfAbsent('$key|s', () => painter(const Color(0xFF0B0910)));

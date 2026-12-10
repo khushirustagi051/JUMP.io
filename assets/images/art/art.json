@@ -1018,5 +1018,28 @@
     ]
    }
   }
+ },
+ "spikes": {
+  "file": "assets/images/art/spikes.png",
+  "size": [
+   1860,
+   369
+  ],
+  "surface": 160,
+  "unit": [
+   930,
+   186
+  ]
+ },
+ "flag": {
+  "file": "assets/images/art/flag.png",
+  "size": [
+   454,
+   443
+  ],
+  "anchor": [
+   160.1,
+   443
+  ]
  }
 }

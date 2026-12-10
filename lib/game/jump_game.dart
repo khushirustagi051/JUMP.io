@@ -19,11 +19,7 @@ import 'world/world.dart';
 /// The game: loads a level, runs [GameWorld] at a fixed 120 Hz and draws it
 /// with [SideRenderer]. Menus and overlays are Flutter widgets in the app.
 class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
-  JumpGame({
-    required this.levelId,
-    required this.settings,
-    required this.callbacks,
-  });
+  JumpGame({required this.levelId, required this.settings, required this.callbacks});
 
   @override
   final String levelId;
@@ -170,7 +166,8 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       _fpsTime += dt;
       _fpsFrames++;
       if (_fpsTime >= 0.5) {
-        fpsText.value = 'FPS ${(_fpsFrames / _fpsTime).round()}  DRAW ${(_renderUs / _fpsFrames / 1000).toStringAsFixed(1)}MS';
+        fpsText.value =
+            'FPS ${(_fpsFrames / _fpsTime).round()}  DRAW ${(_renderUs / _fpsFrames / 1000).toStringAsFixed(1)}MS';
         _fpsTime = 0;
         _fpsFrames = 0;
         _renderUs = 0;
@@ -195,14 +192,19 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     final hy = h.y - Phys.height / 2, hx = h.x;
     final tx = r.left - (viewW - LevelData.width) / 2 + (hx - (r.left + LevelData.width / 2)) * 0.2;
     final ty = r.top - (viewH - LevelData.roomHeight) / 2 + (hy - (r.top + LevelData.roomHeight / 2)) * 0.35;
+    // Never lean past the edges of the map.
+    final margin = (viewH - LevelData.roomHeight) / 2;
+    final tyc = math.min(ty, level.mapBottom + margin - viewH);
+    final side = (viewW - LevelData.width) / 2;
+    final txc = tx.clamp(level.mapLeft - side, math.max(level.mapLeft - side, level.mapRight + side - viewW)).toDouble();
     if (_camSnap) {
-      _camX = tx;
-      _camY = ty;
+      _camX = txc;
+      _camY = tyc;
       _camSnap = false;
     } else {
       final ease = math.min(1.0, dt * 6);
-      _camX = (tx - _camX).abs() < 0.5 ? tx : _camX + (tx - _camX) * ease;
-      _camY = (ty - _camY).abs() < 0.5 ? ty : _camY + (ty - _camY) * ease;
+      _camX = (txc - _camX).abs() < 0.5 ? txc : _camX + (txc - _camX) * ease;
+      _camY = (tyc - _camY).abs() < 0.5 ? tyc : _camY + (tyc - _camY) * ease;
     }
     _zone.value = sim.biomeOf(room).name.toUpperCase();
 
@@ -230,7 +232,10 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     bool visible(double y, double h) => y + h > top && y < bottom;
     bool visibleX(double x, double w) => x + w > leftX && x < rightX;
 
-    final plats = [for (final p in sim.platViews()) if (visible(p.y, p.h + 40) && visibleX(p.x, p.w)) p];
+    final plats = [
+      for (final p in sim.platViews())
+        if (visible(p.y, p.h + 40) && visibleX(p.x, p.w)) p,
+    ];
     final room = sim.room;
     final r = level.rooms[room];
     final scene = SideScene(
@@ -244,7 +249,10 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       wallLeft: !level.hasRoom(r.rx - 1, r.ry),
       wallRight: !level.hasRoom(r.rx + 1, r.ry),
       plats: plats,
-      decor: [for (final d in sim.decor) if (visible(d.y - 30, 30)) d],
+      decor: [
+        for (final d in sim.decor)
+          if (visible(d.y - 30, 30)) d,
+      ],
       splats: sim.splats,
       corpses: sim.corpses(),
       dust: sim.dustViews(),

@@ -52,15 +52,24 @@ class Hud extends StatelessWidget {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Ui.white, width: 2),
-                      color: const Color(0x66000000),
+                      border: Border.all(color: const Color(0x99F4F0EA), width: 1.4),
+                      shape: BoxShape.circle,
+                      color: const Color(0x55000000),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(width: 4, height: 12, color: Ui.white),
+                        Container(
+                          width: 3,
+                          height: 11,
+                          decoration: BoxDecoration(color: Ui.white, borderRadius: BorderRadius.circular(1.5)),
+                        ),
                         const SizedBox(width: 5),
-                        Container(width: 4, height: 12, color: Ui.white),
+                        Container(
+                          width: 3,
+                          height: 11,
+                          decoration: BoxDecoration(color: Ui.white, borderRadius: BorderRadius.circular(1.5)),
+                        ),
                       ],
                     ),
                   ),
@@ -158,10 +167,22 @@ class _PadState extends State<_Pad> {
         width: widget.size,
         height: widget.size,
         decoration: BoxDecoration(
-          color: down ? const Color(0x55FFD27A) : const Color(0x44000000),
-          border: Border.all(color: down ? Ui.gold : const Color(0xAAF4F0EA), width: 3),
+          gradient: RadialGradient(
+            colors: down ? const [Color(0x66FFD27A), Color(0x33FFD27A)] : const [Color(0x40FFFFFF), Color(0x1A000000)],
+          ),
+          shape: BoxShape.circle,
+          border: Border.all(color: down ? Ui.gold : const Color(0x88F4F0EA), width: 1.6),
+          boxShadow: down ? const [BoxShadow(color: Color(0x66FFD27A), blurRadius: 18)] : null,
         ),
-        child: Center(child: PxText(widget.label, long ? 12 : 18, color: down ? Ui.gold : Ui.white)),
+        child: Center(
+          child: long
+              ? PxText(widget.label, 9, color: down ? Ui.gold : Ui.white)
+              : Icon(
+                  widget.label == '<' ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  size: widget.size * 0.62,
+                  color: down ? Ui.gold : const Color(0xE6F4F0EA),
+                ),
+        ),
       ),
     );
   }
@@ -388,7 +409,8 @@ class _LevelCompleteOverlayState extends State<LevelCompleteOverlay> {
                             height: 26,
                             decoration: BoxDecoration(
                               color: i < stars ? Ui.gold : Ui.locked,
-                              border: Border.all(color: Ui.ink, width: 3),
+                              borderRadius: BorderRadius.circular(13),
+                              boxShadow: i < stars ? const [BoxShadow(color: Color(0x66FFD27A), blurRadius: 12)] : null,
                             ),
                           ),
                       ],
