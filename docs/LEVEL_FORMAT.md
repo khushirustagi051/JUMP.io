@@ -61,7 +61,7 @@ That is the three-try trap: land on the right half and it drops; land on the lef
 
 | Key | Meaning |
 | --- | --- |
-| `when` | `land` (lands on it), `walk` (walks for `ms`, default 150, in `dir` 1 = right / -1 = left), `stand` (stands still on it for `ms`, default 600), `jump` (jumps off it) |
+| `when` | `land` (lands on it), `walk` (walks for `ms`, default 150, in `dir` 1 = right / -1 = left), `stand` (stays on those cells for `ms`, default 600, walking or not), `jump` (jumps off it) |
 | `cells` | Only when the player is on these cells (default: any) |
 | `first` | `land` only: only if it's the first landing on this platform this attempt |
 | `after` | Only after rule number N (0-based) has fired |
