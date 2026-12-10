@@ -190,14 +190,17 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     final (viewW, viewH) = SideRenderer.viewFor(size.toSize());
     final room = sim.room;
     final r = level.rooms[room];
-    final tx = r.left - (viewW - LevelData.width) / 2;
-    final ty = r.top - (viewH - LevelData.roomHeight) / 2;
+    // Frame the room, then lean towards the hero so moving down (or across)
+    // moves the view too.
+    final hy = h.y - Phys.height / 2, hx = h.x;
+    final tx = r.left - (viewW - LevelData.width) / 2 + (hx - (r.left + LevelData.width / 2)) * 0.2;
+    final ty = r.top - (viewH - LevelData.roomHeight) / 2 + (hy - (r.top + LevelData.roomHeight / 2)) * 0.35;
     if (_camSnap) {
       _camX = tx;
       _camY = ty;
       _camSnap = false;
     } else {
-      final ease = math.min(1.0, dt * 14);
+      final ease = math.min(1.0, dt * 6);
       _camX = (tx - _camX).abs() < 0.5 ? tx : _camX + (tx - _camX) * ease;
       _camY = (ty - _camY).abs() < 0.5 ? ty : _camY + (ty - _camY) * ease;
     }

@@ -314,6 +314,37 @@ void main() {
     }
   });
 
+  test('ground that crumbles when you charge a jump, but not when you walk', () {
+    LevelData lvl() => _level([_room({..._ground, 8: '........33333...........'}), _top], patterns: {
+          '3': [
+            {'when': 'charge', 'do': 'drop', 'delayMs': 150},
+          ],
+        });
+    // Charging on it: the ground gives way.
+    var w = GameWorld(lvl());
+    w.hero
+      ..x = 150
+      ..y = 110
+      ..apexY = 110
+      ..grounded = false;
+    _run(w, 0.3);
+    expect(w.hero.y, 120);
+    w.jumpHeld = true;
+    _run(w, 0.4);
+    expect(w.groups.single.cells.every((c) => !c.solid), isTrue);
+    // Walking across and off it: nothing happens.
+    w = GameWorld(lvl());
+    w.hero
+      ..x = 130
+      ..y = 110
+      ..apexY = 110
+      ..grounded = false;
+    _run(w, 0.3);
+    w.right = true;
+    _run(w, 1);
+    expect(w.groups.single.cells.every((c) => c.solid), isTrue);
+  });
+
   test('every level file parses', () {
     for (final f in Directory('assets/levels').listSync().whereType<File>()) {
       final level = LevelData.fromJson(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);

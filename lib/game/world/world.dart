@@ -455,6 +455,8 @@ class GameWorld {
         if (!h.charging) {
           onSfx?.call(Sfx.charge);
           h.aimDir = dir;
+          final g = h.on?.group;
+          if (g != null) _patternEvent(g, 'charge', g.cellAt(h.x));
         }
         if (dir != 0) h.aimDir = dir;
         h.charging = true;
@@ -614,7 +616,7 @@ class GameWorld {
       _die(_blame ?? DeathCause.fell, fall: fall);
       return;
     }
-    onSfx?.call(Sfx.land);
+    onSfx?.call(fall > 100 ? Sfx.heavyLand : Sfx.land);
     onLand?.call(fall);
     if (fall > 20) h.landFor = 0.14;
     if (fall > 12) _puff(h.x, h.y, fall > 90 ? 10 : 6, fall > 90 ? 55 : 35);
@@ -870,7 +872,7 @@ class GameWorld {
         b.spikeDelay -= dt;
         if (b.spikeDelay < 0) {
           b.spikeDelay = -1;
-          onSfx?.call(Sfx.trap);
+          onSfx?.call(Sfx.spikes);
           _discover(TileCode.delayedTroll);
         }
       }
@@ -937,7 +939,7 @@ class GameWorld {
         }
         _blame = DeathCause.fakeFinish;
         _discover(TileCode.fakeFinish);
-        onSfx?.call(Sfx.crumble);
+        onSfx?.call(Sfx.rumble);
       }
     }
   }
@@ -1025,7 +1027,7 @@ class GameWorld {
         ..rearmIn = 3.0;
       _blame = DeathCause.betrayal;
       _discover(TileCode.betrayal);
-      onSfx?.call(Sfx.trap);
+      onSfx?.call(Sfx.slide);
     }
   }
 

@@ -1,7 +1,7 @@
 {
   "id": "level_00",
   "name": "Trust Issues",
-  "note": "Tutorial. Map: start (0,0) -> right (1,0) -> up (1,1) -> left (0,1) to the finish. The stepping stone over the spikes collapses; the high ledge is the safe way. Screen 2 checks you learned it.",
+  "note": "Tutorial. Map: start (0,0) -> right (1,0) -> up (1,1) -> left (0,1) to the finish. The floor ahead crumbles into the void; the high ledge is the safe way over. Screen 2 checks you learned it.",
   "minTimeMs": 8000,
   "parTimeMs": 60000,
   "deathTarget": 5,
@@ -20,11 +20,11 @@
         "........................",
         "........................",
         "........................",
-        "...............===......",
-        "............#...........",
-        "............#...........",
-        "..P.........#..CCCC.....",
-        "==============^^^^^^===="
+        "..............=====.....",
+        "........................",
+        "........................",
+        "..P.....................",
+        "==============CCCCCC===="
       ]
     },
     {
