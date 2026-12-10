@@ -1,4 +1,4 @@
-# Level format (v2: side-view climber)
+# Level format (v3: landscape side-view climber)
 
 A level is a stack of screens ("rooms"), drawn as text grids. The player starts at the bottom and climbs to the finish flag. Levels live in `assets/levels/<id>.json`. Check one with:
 
@@ -8,15 +8,17 @@ flutter test test/levels_test.dart
 
 ## A room
 
-Every room is **12 columns × 20 rows**. One cell is 1 metre in the HUD. Write rows top first. Rooms are listed **bottom room first**, and the top row of one room sits right under the bottom row of the room above it.
+Every room is **24 columns × 12 rows** (landscape). One cell is 1 metre in the HUD. Write rows top first. Rooms are listed **bottom room first**, and the top row of one room sits right under the bottom row of the room above it.
 
 ```
-"............",   row 0  (top: partly behind the HUD)
-"...=====....",
+"........................",   row 0  (top: partly behind the HUD)
+"....................===.",
 ...
-".P..........",   row 18
-"============"    row 19 (bottom: partly behind the buttons)
+"..P.....................",   row 10
+"========================"    row 11 (bottom corners: behind the buttons)
 ```
+
+To jump from one screen into the next, an exit platform on row **r** reaches an entry platform on row **r + 8** of the next screen (4 rows up). For example, exit on row 3 and enter on row 11.
 
 ## Characters
 
@@ -37,13 +39,39 @@ Every room is **12 columns × 20 rows**. One cell is 1 metre in the HUD. Write r
 | `K` | Checkpoint lantern |
 | `F` | **Fake Finish** flag. Shows "LEVEL COMPLETE!", then its floor drops |
 | `E` | Real finish flag (exactly one) |
+| `1`–`9` | **Long Game** platform: looks normal, follows a script you write in `patterns` (below) |
 
 `P`, `K`, `F` and `E` go in the air cell **directly above** a platform.
 Neighbouring characters of the same kind merge into one wide platform. `###` stacked over several rows makes one tall wall.
 
+## Long Game platforms (trap patterns)
+
+A run of one digit, e.g. `111111`, is one platform whose cells are numbered from 0 (leftmost). Under `"patterns"`, give that digit a list of rules. Each rule fires **once per attempt**, nothing is random, so the player has to learn the pattern by dying.
+
+```json
+"patterns": {
+  "1": [
+    { "when": "land", "first": true, "cells": [3, 4, 5], "do": "drop", "target": [3, 4, 5], "delayMs": 150 },
+    { "when": "walk", "dir": 1, "cells": [0, 1, 2], "do": "spikes", "target": [3, 4, 5] }
+  ]
+}
+```
+
+That is the three-try trap: land on the right half and it drops; land on the left and walk right and spikes come up; land on the left, then **hop** right, and you're safe.
+
+| Key | Meaning |
+| --- | --- |
+| `when` | `land` (lands on it), `walk` (walks for `ms`, default 150, in `dir` 1 = right / -1 = left), `stand` (stands still on it for `ms`, default 600), `jump` (jumps off it) |
+| `cells` | Only when the player is on these cells (default: any) |
+| `first` | `land` only: only if it's the first landing on this platform this attempt |
+| `after` | Only after rule number N (0-based) has fired |
+| `do` | `drop` (cells crumble away), `spikes` (spikes shoot up), `restore` (cells come back) |
+| `target` | Which cells the action hits (default: `cells`, or all) |
+| `delayMs` | Wait before the action |
+
 ## How far you can jump
 
-Hold to charge, then release. You jump in the direction you're holding (straight up if none). You can't steer in the air.
+Hold to charge, then release. Press left or right while charging to aim (you can let go before releasing). You can steer a little in the air, so the table below is the minimum.
 
 | Target is … rows higher | Widest gap you can cross (empty cells between edges) |
 | --- | --- |
