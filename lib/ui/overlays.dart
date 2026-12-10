@@ -291,13 +291,15 @@ class _PauseOverlayState extends State<PauseOverlay> {
                   children: [
                     Expanded(child: PxButton('RESUME', primary: true, onTap: g.resumeGame)),
                     const SizedBox(width: 14),
-                    Expanded(child: PxButton('RESTART', onTap: g.restartLevel)),
+                    Expanded(child: PxButton('CHECKPOINT', onTap: g.retryFromPause)),
                   ],
                 ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Expanded(child: PxButton(_sound ? 'SOUND: ON' : 'SOUND: OFF', onTap: _toggleSound)),
+                    Expanded(child: PxButton('RESTART', onTap: g.restartLevel)),
+                    const SizedBox(width: 14),
+                    Expanded(child: PxButton(_sound ? 'SOUND ON' : 'SOUND OFF', onTap: _toggleSound)),
                     const SizedBox(width: 14),
                     Expanded(child: PxButton('QUIT', onTap: widget.onQuit)),
                   ],

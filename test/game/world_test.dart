@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -209,6 +209,57 @@ void main() {
       expect(w.dead, isFalse);
       expect(w.groups.single.cells[4].solid, isTrue);
     });
+  });
+
+  test('a death leaves a body, and blood vanishes with a platform that drops', () {
+    final w = GameWorld(_level([
+      _room(_ground),
+      _room({1: '......................E.', 2: '....................====', 11: '....CCC.................'}),
+    ]));
+    final c = w.bodies.firstWhere((b) => b.code == TileCode.fakeConfidence);
+    w.hero
+      ..x = 80
+      ..y = -30
+      ..apexY = -30
+      ..grounded = false;
+    _run(w, 2.5);
+    expect(w.dead, isTrue);
+    expect(w.corpses(), hasLength(1), reason: 'the body stays');
+    expect(w.splats, isNotEmpty);
+    w.retry();
+    // Bleed on the collapsing platform, then let it go.
+    w.hero
+      ..x = 80
+      ..y = -30
+      ..apexY = -30
+      ..grounded = false;
+    _run(w, 0.2);
+    _run(w, 1.0);
+    expect(c.solid, isFalse);
+    for (final s in w.splats) {
+      expect(s.y, isNot(c.top), reason: 'no blood floating where the platform was');
+    }
+  });
+
+  test('a sprung Long Game trap resets, so it is never a dead end', () {
+    final w = GameWorld(_level([
+      _room({..._ground, 8: '........111111..........'}),
+      _top,
+    ], patterns: {
+      '1': [
+        {'when': 'land', 'first': true, 'cells': [3, 4, 5], 'do': 'drop', 'target': [3, 4, 5]},
+      ],
+    }));
+    w.hero
+      ..x = 180
+      ..y = 110
+      ..apexY = 110
+      ..grounded = false;
+    _run(w, 0.5);
+    expect(w.groups.single.cells[4].solid, isFalse);
+    _run(w, 3);
+    expect(w.groups.single.cells[4].solid, isTrue, reason: 're-armed');
+    expect(w.groups.single.fired, isEmpty);
   });
 
   test('every level file parses', () {

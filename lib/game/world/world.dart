@@ -84,6 +84,26 @@ class HeroState {
   double landFor = 0, getUpFor = 0;
 }
 
+/// Blood or a body left on a platform. It hides while that platform has
+/// dropped or flipped, and moves with it when it slides.
+class _Mark {
+  _Mark(this.on, this.dx, this.y, this.w, this.drip);
+  final Body? on;
+
+  /// x relative to the platform's left edge (or world x with no platform).
+  final double dx, y, w, drip;
+}
+
+/// The hero's body after a death: falls, then rests where it lands.
+class _Corpse {
+  _Corpse(this.x, this.y, this.facing);
+  double x, y, vy = 0;
+  final int facing;
+  Body? on;
+  double dx = 0;
+  bool resting = false;
+}
+
 class _Gib {
   _Gib(this.x, this.y, this.vx, this.vy, this.size, this.kind);
   double x, y, vx, vy;
@@ -109,6 +129,9 @@ class PatternGroup {
   int landings = 0;
   final Map<int, double> standing = {};
 
+  /// Seconds until a sprung trap resets to its starting state (0 = idle).
+  double rearmIn = 0;
+
   /// (seconds left, rule index) waiting for their delay.
   final List<(double, int)> pending = [];
 
@@ -122,6 +145,7 @@ class PatternGroup {
   void reset() {
     fired.clear();
     landings = 0;
+    rearmIn = 0;
     standing.clear();
     pending.clear();
   }
@@ -175,7 +199,35 @@ class GameWorld {
   final List<FlagState> fakeFlags = [];
   final List<PatternGroup> groups = [];
   late final List<Marker> checkpoints;
-  final List<Splat> splats = [];
+  final List<_Mark> _marks = [];
+  final List<_Corpse> _corpses = [];
+
+  /// Blood that can be seen right now.
+  List<Splat> get splats => [
+        for (final m in _marks)
+          if (_shown(m.on)) Splat((m.on?.left ?? 0) + m.dx, m.y, m.w, drip: m.drip),
+      ];
+
+  /// Bodies of earlier attempts: (x, bottom y, facing).
+  List<(double, double, int)> corpses() => [
+        for (final c in _corpses)
+          if (c.on == null || _shown(c.on)) (c.on == null ? c.x : c.on!.left + c.dx, c.y, c.facing),
+      ];
+
+  static bool _shown(Body? b) =>
+      b == null || (b.solid && b.view.crumble == 0 && b.view.spin == 0 && !b.view.hidden);
+
+  /// Adds blood on [on] (clipped to its edges), or loose if [on] is null.
+  void _bleed(Body? on, double x, double y, double w, {double drip = 0}) {
+    if (on != null) {
+      final l = math.max(x, on.solidLeft), r = math.min(x + w, on.solidRight);
+      if (r - l < 1) return;
+      _marks.add(_Mark(on, l - on.left, on.top, r - l, drip));
+    } else {
+      _marks.add(_Mark(null, x, y, w, drip));
+    }
+    if (_marks.length > 200) _marks.removeAt(0);
+  }
   final List<_Gib> _gibs = [];
   final HeroState hero = HeroState();
 
@@ -288,7 +340,8 @@ class GameWorld {
   void restart() {
     spawn = level.start;
     checkpointIndex = -1;
-    splats.clear();
+    _marks.clear();
+    _corpses.clear();
     _gibs.clear();
     finished = false;
     for (final b in bodies) {
@@ -323,6 +376,7 @@ class GameWorld {
       if (bannerFor <= 0) banner = null;
     }
     _updateGibs(dt);
+    _updateCorpses(dt);
     _updateTraps(dt);
     _updatePatterns(dt);
     if (dead) {
@@ -619,11 +673,17 @@ class GameWorld {
       }
     }
     if (r['do'] == 'drop') onSfx?.call(Sfx.crumble);
+    // Never a dead end: a sprung trap resets after a moment, same pattern again.
+    if (r['do'] == 'drop' || r['do'] == 'spikes') g.rearmIn = 2.6;
     _discover(TileCode.pattern);
   }
 
   void _updatePatterns(double dt) {
     for (final g in groups) {
+      if (g.rearmIn > 0) {
+        g.rearmIn -= dt;
+        if (g.rearmIn <= 0) _rearm(g);
+      }
       if (g.pending.isEmpty) continue;
       final due = <int>[];
       for (var k = g.pending.length - 1; k >= 0; k--) {
@@ -639,6 +699,21 @@ class GameWorld {
         _act(g, g.rules[i]);
       }
     }
+  }
+
+  void _rearm(PatternGroup g) {
+    for (final b in g.cells) {
+      b
+        ..solid = true
+        ..state = 0
+        ..deadly = null
+        ..spikeDelay = -1;
+      b.view
+        ..trap = TileCode.pattern
+        ..crumble = 0
+        ..spikes = 0;
+    }
+    g.reset();
   }
 
   /// Everything to draw for the platforms (pattern platforms are drawn as
@@ -886,18 +961,21 @@ class GameWorld {
     fallScreens = fall / LevelData.roomHeight;
     h.charging = false;
     _spawnGibs(h.x, h.y - 8, fall);
-    if (h.grounded || h.on != null || h.y < LevelData.roomHeight) {
-      final rng = Rng(splats.length * 31 + time.toInt());
-      if (h.on != null || h.grounded) {
-        splats.add(Splat(h.x - 8, h.y, 16, drip: rng.range(2, 10)));
-        splats.add(Splat(h.x - 14 + rng.range(0, 6), h.y, 6));
-        splats.add(Splat(h.x + 6, h.y, rng.range(3, 8), drip: rng.range(0, 6)));
-      }
+    final rng = Rng(_marks.length * 31 + time.toInt());
+    final on = h.on;
+    if (on != null) {
+      _bleed(on, h.x - 8, h.y, 16, drip: rng.range(2, 10));
+      _bleed(on, h.x - 14 + rng.range(0, 6), h.y, 6);
+      _bleed(on, h.x + 6, h.y, rng.range(3, 8), drip: rng.range(0, 6));
+    }
+    // Leave the body (unless it fell into the void).
+    if (h.y < LevelData.roomHeight + 40) {
+      _corpses.add(_Corpse(h.x, h.y, h.facing));
+      if (_corpses.length > 12) _corpses.removeAt(0);
     }
     for (final b in bodies) {
       if (b.deadly != null && b.view.spikes > 0.5 && _overlapsX(b.left, b.left + b.def.w)) b.view.bloody = true;
     }
-    if (splats.length > 160) splats.removeRange(0, splats.length - 160);
     onSfx?.call(Sfx.splat);
     onDie?.call(cause);
   }
@@ -907,11 +985,43 @@ class GameWorld {
     final power = 1 + math.min(1.5, fall / 200);
     _gibs.clear();
     for (var i = 0; i < 26; i++) {
-      final kind = i < 4 ? 0 : (i < 7 ? 1 : (i < 9 ? 2 : 3));
+      final kind = i < 2 ? 0 : (i < 4 ? 1 : (i < 5 ? 2 : 3));
       final size = kind == 3 ? rng.range(1, 2.6).floorToDouble() : rng.range(3, 5.6).floorToDouble();
       final a = rng.range(math.pi * 1.05, math.pi * 1.95);
       final s = rng.range(40, 150) * power;
       _gibs.add(_Gib(x + rng.range(-3, 3), y + rng.range(-4, 4), math.cos(a) * s, math.sin(a) * s, size, kind));
+    }
+  }
+
+  void _updateCorpses(double dt) {
+    for (final c in _corpses) {
+      if (c.resting) {
+        // If its platform gives way, it falls again.
+        final on = c.on;
+        if (on == null || _shown(on)) continue;
+        c
+          ..resting = false
+          ..x = on.left + c.dx
+          ..on = null;
+      }
+      final prev = c.y;
+      c.vy = math.min(500, c.vy + 700 * dt);
+      c.y += c.vy * dt;
+      if (c.y > LevelData.roomHeight + 200) {
+        c.resting = true;
+        continue;
+      }
+      for (final b in bodies) {
+        if (!b.solid || prev > b.top + 0.5 || c.y < b.top) continue;
+        if (c.x < b.solidLeft || c.x > b.solidRight) continue;
+        c
+          ..y = b.top
+          ..vy = 0
+          ..resting = true
+          ..on = b
+          ..dx = c.x - b.left;
+        break;
+      }
     }
   }
 
@@ -936,7 +1046,7 @@ class GameWorld {
           g.vx *= 0.6;
         } else {
           g.resting = true;
-          if (g.kind == 3 && splats.length < 200) splats.add(Splat(g.x - 1, b.top, g.size + 2));
+          if (g.kind == 3) _bleed(b, g.x - 1, b.top, g.size + 2);
         }
         break;
       }

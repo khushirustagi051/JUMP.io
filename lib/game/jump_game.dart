@@ -231,6 +231,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       plats: plats,
       decor: [for (final d in sim.decor) if (visible(d.y - 30, 30)) d],
       splats: sim.splats,
+      corpses: sim.corpses(),
       gibs: sim.gibViews(),
       hero: sim.heroView(),
       banner: sim.banner,
@@ -313,6 +314,25 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
   void resumeGame() {
     overlays.remove(GameOverlays.pause);
     resumeEngine();
+  }
+
+  /// From the pause menu: give up this attempt (counts as a death) and go
+  /// back to the last checkpoint. The way out of any stuck situation.
+  void retryFromPause() {
+    if (!_loaded || sim.finished) return;
+    overlays.remove(GameOverlays.pause);
+    resumeEngine();
+    if (!sim.dead) _deaths.value++;
+    retryFromCheckpoint();
+  }
+
+  /// Leaving the app pauses the game.
+  @override
+  void lifecycleStateChange(AppLifecycleState state) {
+    super.lifecycleStateChange(state);
+    if (state != AppLifecycleState.resumed && _loaded && !sim.finished && !overlays.isActive(GameOverlays.pause)) {
+      pauseGame();
+    }
   }
 
   @override

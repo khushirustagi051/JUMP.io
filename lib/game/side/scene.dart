@@ -94,6 +94,7 @@ class SideScene {
     this.camX = 0,
     this.camY = 0,
     this.walls = false,
+    this.corpses = const [],
   });
 
   final Biome biome;
@@ -129,4 +130,7 @@ class SideScene {
 
   /// Draw rock walls outside the room's left and right edges.
   final bool walls;
+
+  /// Bodies left by earlier deaths: (x, bottom y, facing).
+  final List<(double, double, int)> corpses;
 }

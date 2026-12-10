@@ -49,6 +49,11 @@ abstract final class GameAudio {
   static final Map<Sfx, AudioPool> _pools = {};
 
   static Future<void> preload() async {
+    try {
+      // Pauses the music when the app goes to the background, resumes it
+      // when you come back.
+      await FlameAudio.bgm.initialize();
+    } catch (_) {}
     for (final s in Sfx.values) {
       try {
         _pools[s] = await FlameAudio.createPool(s.file, maxPlayers: s == Sfx.land || s == Sfx.uiTap ? 3 : 2);

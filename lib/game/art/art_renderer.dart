@@ -31,7 +31,15 @@ class ArtRenderer implements WorldRenderer {
   final Paint _p = Paint()..isAntiAlias = true;
   final Paint _outline = Paint()
     ..filterQuality = FilterQuality.low
-    ..colorFilter = const ColorFilter.mode(Color(0xB3FFF2DC), BlendMode.srcIn);
+    ..colorFilter = const ColorFilter.mode(Color(0x33FFF2DC), BlendMode.srcIn);
+  final Paint _dead = Paint()
+    ..filterQuality = FilterQuality.low
+    ..colorFilter = const ColorFilter.matrix(<double>[
+      0.72, 0, 0, 0, 0, //
+      0, 0.68, 0, 0, 0, //
+      0, 0, 0.74, 0, 0, //
+      0, 0, 0, 0.95, 0,
+    ]);
   final Map<String, TextPainter> _text = {};
   final SideRenderer _fallback = SideRenderer();
 
@@ -70,6 +78,9 @@ class ArtRenderer implements WorldRenderer {
     }
     for (final d in s.decor) {
       if (d.kind == DecorKind.lantern) _checkpoint(canvas, biome, d);
+    }
+    for (final (x, y, facing) in s.corpses) {
+      _corpse(canvas, x, y, facing);
     }
     for (final sp in s.splats) {
       _splat(canvas, sp);
@@ -330,7 +341,7 @@ class ArtRenderer implements WorldRenderer {
     if (h.facing < 0) c.scale(-1, 1);
     final dst = Rect.fromLTWH(-f.anchor.dx * k, -f.anchor.dy * k, f.src.width * k, f.src.height * k);
     // A thin light outline so the black silhouette reads on any backdrop.
-    for (final o in const [Offset(-0.6, 0), Offset(0.6, 0), Offset(0, -0.6), Offset(0, 0.6)]) {
+    for (final o in const [Offset(-0.4, 0), Offset(0.4, 0), Offset(0, -0.4)]) {
       c.drawImageRect(art.heroAtlas, f.src, dst.shift(o), _outline);
     }
     c.drawImageRect(art.heroAtlas, f.src, dst, _img);
@@ -342,6 +353,18 @@ class ArtRenderer implements WorldRenderer {
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(r.left, r.top, r.width * h.charge, r.height), const Radius.circular(1.2)),
           _p..color = col);
     }
+  }
+
+  /// A body from an earlier attempt, lying where it fell.
+  void _corpse(Canvas c, double x, double y, int facing) {
+    final f = art.hero['death'];
+    if (f == null) return;
+    const k = _heroScale;
+    c.save();
+    c.translate(x, y + 0.6);
+    if (facing < 0) c.scale(-1, 1);
+    c.drawImageRect(art.heroAtlas, f.src, Rect.fromLTWH(-f.anchor.dx * k, -f.anchor.dy * k, f.src.width * k, f.src.height * k), _dead);
+    c.restore();
   }
 
   // --------------------------------------------------------------- gore
