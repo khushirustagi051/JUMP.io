@@ -61,7 +61,7 @@ void main() {
   test('walk over, charge, and land on a ledge 3 cells up', () {
     final w = GameWorld(_level([_room({..._ground, 8: '....===.................'}), _top]));
     w.right = true;
-    _run(w, 1.1);
+    _run(w, 0.55);
     w.right = false;
     w.jumpHeld = true;
     _run(w, 0.7);
@@ -144,7 +144,7 @@ void main() {
     final w = GameWorld(_level([_room({..._ground, 8: '....BBB.................'}), _top]));
     final b = w.bodies.firstWhere((b) => b.code == TileCode.betrayal);
     w.right = true;
-    _run(w, 1.1);
+    _run(w, 0.55);
     w.right = false;
     w.jumpHeld = true;
     _run(w, 0.7);

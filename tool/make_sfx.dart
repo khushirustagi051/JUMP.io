@@ -1,91 +1,100 @@
-// Synthesises the game's 8-bit sound effects into assets/audio/sfx/.
+// Synthesises JUMP's sound effects into assets/audio/sfx/.
 //
 //   dart run tool/make_sfx.dart
 //
-// Everything is generated here from oscillators and noise, so the sounds
-// are original to this project.
-import 'synth.dart';
+// Modern and soft: air whooshes, felt thuds, stone rubble, chimes with
+// reverb. Everything is generated here, so the sounds are original.
+import 'dart:math' as math;
 
-void write(String name, Buf b) => writeWav('assets/audio/sfx/$name.wav', b);
+import 'sound.dart';
 
+void save(String name, Buf b, {double peak = 0.8}) {
+  normalize(b, peak);
+  fadeEnds(b);
+  writeWav('assets/audio/sfx/$name.wav', b);
+}
 
 void main() {
-  // Charge: a rising, wobbling hum while the jump charges.
-  final charge = Buf(0.65);
-  tone(charge, 0, 0.65, 160, 620, vol: 0.18, duty: 0.25, vibrato: 14, release: 0.08);
-  write('charge', charge);
+  // Charge: air gathering, a slow rising breath with a faint low hum.
+  final charge = Buf(0.7)
+    ..mix(noise(0.7, cutoff: (t) => 250 + 1100 * t * t, q: 1.4, env: (t) => math.min(1, t * 2.2) * (1 - t * 0.2)), 0)
+    ..mix(sine(0.7, 110, 165, env: (t) => math.min(1, t * 3) * 0.25), 0);
+  save('charge', charge, peak: 0.35);
 
-  // Jump: quick upward chirp.
-  final jump = Buf(0.16);
-  tone(jump, 0, 0.16, 260, 820, vol: 0.32, duty: 0.25);
-  write('jump', jump);
+  // Jump: a quick upward whoosh.
+  final jump = Buf(0.32)
+    ..mix(noise(0.32, cutoff: (t) => 500 + 2600 * t, q: 1.1, env: perc(0.12, 7)), 0)
+    ..mix(noise(0.07, cutoff: (_) => 300, mode: 'low', env: perc(0.1, 10), gain: 0.6), 0);
+  save('jump', jump, peak: 0.55);
 
-  // Land: soft thud.
-  final land = Buf(0.09);
-  tone(land, 0, 0.09, 140, 60, vol: 0.35, triangle: true);
-  noise(land, 0, 0.06, vol: 0.18, hold0: 6, hold1: 14, decay: 6);
-  write('land', land);
+  // Land: a soft felt thud with a little grit.
+  final land = Buf(0.22)
+    ..mix(sine(0.22, 95, 45, env: perc(0.02, 9)), 0)
+    ..mix(noise(0.09, cutoff: (t) => 900 - 500 * t, mode: 'low', env: perc(0.03, 8), gain: 0.5), 0);
+  save('land', land, peak: 0.6);
 
-  // Bump: hitting a wall.
-  final bump = Buf(0.07);
-  tone(bump, 0, 0.07, 110, 80, vol: 0.35, duty: 0.5);
-  noise(bump, 0, 0.04, vol: 0.15, hold0: 4, hold1: 4, decay: 8);
-  write('bump', bump);
+  // Bump: a dull knock against stone.
+  final bump = Buf(0.16)
+    ..mix(sine(0.16, 150, 80, env: perc(0.01, 11)), 0)
+    ..mix(noise(0.05, cutoff: (_) => 1200, mode: 'low', env: perc(0.02, 10), gain: 0.7), 0);
+  save('bump', bump, peak: 0.5);
 
-  // Crumble: rocks breaking apart.
-  final crumble = Buf(0.5);
-  noise(crumble, 0, 0.5, vol: 0.4, hold0: 8, hold1: 30, decay: 3);
-  for (var i = 0; i < 6; i++) {
-    tone(crumble, i * 0.07, 0.04, 180 - i * 15.0, 90, vol: 0.15, triangle: true);
+  // Crumble: stone cracking and rubble falling away.
+  final rnd = math.Random(3);
+  final crumble = Buf(0.9)
+    ..mix(noise(0.9, cutoff: (t) => 500 - 300 * t, mode: 'low', env: perc(0.04, 3.5), gain: 0.6), 0)
+    ..mix(sine(0.5, 60, 40, env: perc(0.02, 5), gain: 0.5), 0);
+  for (var i = 0; i < 12; i++) {
+    final at = rnd.nextDouble() * 0.6;
+    final c = 700 + rnd.nextDouble() * 1800;
+    crumble.mix(noise(0.05, cutoff: (_) => c, q: 2, env: perc(0.05, 12), gain: 0.9 * (1 - at)), at);
   }
-  write('crumble', crumble);
+  save('crumble', crumble, peak: 0.65);
 
-  // Trap: a mocking downward "wah".
-  final trap = Buf(0.32);
-  tone(trap, 0, 0.14, 880, 620, vol: 0.25, duty: 0.25);
-  tone(trap, 0.14, 0.18, 620, 300, vol: 0.25, duty: 0.25, vibrato: 18);
-  write('trap', trap);
+  // Trap: a metallic scrape and a low, mocking resonance.
+  final trap = Buf(0.9)
+    ..mix(noise(0.18, cutoff: (t) => 5000 - 2500 * t, mode: 'high', env: perc(0.05, 6), gain: 0.4), 0)
+    ..mix(bell(311, 0.9, gain: 0.25, bright: 0.6), 0.02)
+    ..mix(bell(440, 0.7, gain: 0.12, bright: 0.5), 0.02)
+    ..mix(sine(0.25, 70, 45, env: perc(0.02, 7), gain: 0.5), 0);
+  save('trap', reverb(trap, wet: 0.25, tail: 0.6), peak: 0.55);
 
-  // Splat: a wet, crunchy death.
-  final splat = Buf(0.55);
-  noise(splat, 0, 0.55, vol: 0.6, hold0: 2, hold1: 24, decay: 5);
-  tone(splat, 0, 0.3, 120, 40, vol: 0.45, triangle: true);
+  // Splat: a heavy wet impact.
+  final splat = Buf(0.6)
+    ..mix(sine(0.35, 85, 32, env: perc(0.01, 6)), 0)
+    ..mix(noise(0.25, cutoff: (t) => 1600 - 1100 * t, mode: 'low', env: perc(0.01, 9), gain: 0.9), 0);
   for (var i = 0; i < 5; i++) {
-    noise(splat, 0.08 + i * 0.06, 0.03, vol: 0.25, hold0: 3, hold1: 3, decay: 4);
+    final at = 0.04 + i * 0.05 + rnd.nextDouble() * 0.03;
+    final c = 300 + rnd.nextDouble() * 500;
+    splat.mix(noise(0.06, cutoff: (_) => c, q: 4, env: perc(0.2, 10), gain: 0.5), at);
   }
-  write('splat', splat);
+  save('splat', splat, peak: 0.8);
 
-  // Checkpoint: bright little arpeggio.
-  final cp = Buf(0.42);
+  // Checkpoint: two soft chimes.
+  final cp = Buf(0.8)
+    ..mix(bell(midi(76), 1.2, gain: 0.3), 0)
+    ..mix(bell(midi(83), 1.4, gain: 0.25), 0.12);
+  save('checkpoint', reverb(cp, wet: 0.45, tail: 1.2), peak: 0.45);
+
+  // Fake finish: a bright, convincing victory chime (that's the joke).
+  final ff = Buf(1.4);
   for (final (i, n) in [72, 76, 79, 84].indexed) {
-    tone(cp, i * 0.07, 0.14, midi(n), midi(n), vol: 0.22, duty: 0.125);
+    ff.mix(bell(midi(n), 1.4, gain: 0.25), i * 0.09);
   }
-  write('checkpoint', cp);
+  ff.mix(pad([midi(60), midi(64), midi(67)], 1.4, gain: 0.05, cutoff: 2200, attack: 0.25), 0.2);
+  save('fakeFinish', reverb(ff, wet: 0.45, tail: 1.5), peak: 0.5);
 
-  // Fake finish: the victory fanfare (it sounds real; that's the joke).
-  final ff = Buf(1.0);
-  for (final (i, n) in [67, 72, 76, 79].indexed) {
-    tone(ff, i * 0.1, 0.12, midi(n), midi(n), vol: 0.24, duty: 0.25);
+  // Level complete: a warmer, longer swell.
+  final lc = Buf(2.6);
+  for (final (i, n) in [62, 66, 69, 74, 78].indexed) {
+    lc.mix(bell(midi(n), 2.0, gain: 0.22), i * 0.12);
   }
-  tone(ff, 0.4, 0.55, midi(84), midi(84), vol: 0.24, duty: 0.25, vibrato: 6, release: 0.2);
-  tone(ff, 0.4, 0.55, midi(60), midi(60), vol: 0.2, triangle: true, release: 0.2);
-  write('fakeFinish', ff);
+  lc.mix(pad([midi(50), midi(57), midi(62), midi(66)], 2.6, gain: 0.06, cutoff: 1800, attack: 0.3), 0.3);
+  save('levelComplete', reverb(lc, wet: 0.5, tail: 2), peak: 0.55);
 
-  // Level complete: longer fanfare with a bass line.
-  final lc = Buf(1.6);
-  for (final (i, n) in [60, 64, 67, 72, 67, 72].indexed) {
-    tone(lc, i * 0.11, 0.13, midi(n + 12), midi(n + 12), vol: 0.22, duty: 0.25);
-  }
-  tone(lc, 0.66, 0.9, midi(88), midi(88), vol: 0.22, duty: 0.25, vibrato: 6, release: 0.3);
-  tone(lc, 0.66, 0.9, midi(84), midi(84), vol: 0.14, duty: 0.5, release: 0.3);
-  for (final (i, n) in [48, 55, 48, 55].indexed) {
-    tone(lc, i * 0.165, 0.16, midi(n), midi(n), vol: 0.26, triangle: true);
-  }
-  tone(lc, 0.66, 0.9, midi(48), midi(48), vol: 0.26, triangle: true, release: 0.3);
-  write('levelComplete', lc);
-
-  // UI tap.
-  final tap = Buf(0.05);
-  tone(tap, 0, 0.05, 1200, 1500, vol: 0.18, duty: 0.25, release: 0.02);
-  write('uiTap', tap);
+  // UI tap: a soft, short click.
+  final tap = Buf(0.06)
+    ..mix(noise(0.02, cutoff: (_) => 3200, q: 2, env: perc(0.05, 14), gain: 0.6), 0)
+    ..mix(sine(0.04, 1100, 900, env: perc(0.05, 12), gain: 0.3), 0);
+  save('uiTap', tap, peak: 0.35);
 }

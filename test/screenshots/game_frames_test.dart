@@ -81,7 +81,7 @@ void main() {
 
     // Walk right under the first ledge and charge.
     game.setRight(true);
-    await _play(tester, 1.0);
+    await _play(tester, 0.55);
     game.setRight(false);
     game.jumpPress();
     await _play(tester, 0.5);

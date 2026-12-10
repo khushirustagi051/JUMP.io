@@ -1,187 +1,175 @@
-// Composes the looping music into assets/audio/music/.
+// Composes JUMP's ambient music into assets/audio/music/.
 //
 //   dart run tool/make_music.dart
 //
-// menu.wav   calm sunset (title and level select)
-// level.wav  Sunset Meadow: warm and unhurried
-// ruins.wav  Fallen Kingdom: slower, minor, a heartbeat underneath
-// depths.wav Hollow Depths: slowest and darkest, a drone, dissonance, wind
-//
-// The higher you climb, the deeper and more menacing it gets.
+// Modern and atmospheric: soft piano, warm pads, wind and reverb, looping
+// seamlessly. It darkens as you climb:
+//   menu.wav    calm and hopeful
+//   level.wav   Fallen Kingdom: warm, melancholic
+//   ruins.wav   Blue Ruins: colder, slower, distant bells
+//   depths.wav  Hollow Depths: a low drone, a heartbeat, dread
 import 'dart:math' as math;
 
-import 'synth.dart';
+import 'sound.dart';
 
-/// A chord as MIDI notes, root first.
-typedef Chord = List<int>;
+class Track {
+  const Track({
+    required this.bpm,
+    required this.chords,
+    required this.seed,
+    this.padCutoff = 1400,
+    this.padGain = 0.07,
+    this.arp = const [0, 2, 1, 3, 2, 1],
+    this.arpEvery = 1.0,
+    this.arpOctave = 12,
+    this.melody = true,
+    this.wind = 0.0,
+    this.bells = false,
+    this.heartbeat = false,
+    this.drone,
+    this.wet = 0.4,
+  });
 
-void song(
-  String path, {
-  required double bpm,
-  required List<Chord> progression,
-  required List<int> scale,
-  required int seed,
-  double arpVol = 0.035,
-  int arpEvery = 1,
-  double melodyVol = 0.06,
-  int melodyShift = 12,
-  bool heartbeat = false,
-  int? drone,
-  bool wind = false,
-  bool bells = false,
-}) {
-  final beat = 60 / bpm;
-  final bar = beat * 4;
-  final bars = progression.length;
-  final b = Buf(bar * bars);
-  final rng = math.Random(seed);
+  final double bpm;
 
-  // A 4-bar melody of long notes, repeated with a small change.
-  const rhythms = [
-    [2.0, 1.0, 1.0],
-    [3.0, 1.0],
-    [1.0, 1.0, 2.0],
-    [4.0],
-  ];
-  final phrase = <List<(double, int?)>>[];
-  var idx = scale.length ~/ 2;
-  for (var p = 0; p < 4; p++) {
-    final notes = <(double, int?)>[];
-    for (final d in rhythms[p]) {
-      idx = (idx + rng.nextInt(3) - 1).clamp(0, scale.length - 1);
-      notes.add((d, rng.nextDouble() < 0.3 ? null : idx));
-    }
-    phrase.add(notes);
-  }
+  /// One chord per bar, as MIDI notes, root first.
+  final List<List<int>> chords;
+  final int seed;
+  final double padCutoff, padGain;
 
-  // Drone under everything, one long note per bar so the loop is seamless.
-  if (drone != null) {
-    for (var i = 0; i < bars; i++) {
-      for (final n in [drone, drone + 7]) {
-        tone(b, i * bar, bar, midi(n), midi(n), vol: 0.09, triangle: true, attack: 0.05, release: 0.05, vibrato: 1.5);
-      }
-    }
-  }
+  /// Which chord tones the piano picks, in order.
+  final List<int> arp;
 
-  for (var i = 0; i < bars; i++) {
+  /// Beats between piano notes.
+  final double arpEvery;
+  final int arpOctave;
+  final bool melody;
+  final double wind;
+  final bool bells, heartbeat;
+  final int? drone;
+  final double wet;
+}
+
+void compose(String path, Track t) {
+  final beat = 60 / t.bpm, bar = beat * 4;
+  final loop = bar * t.chords.length;
+  final rng = math.Random(t.seed);
+  final dry = Buf(loop + 3);
+
+  for (var i = 0; i < t.chords.length; i++) {
+    final chord = t.chords[i];
     final t0 = i * bar;
-    final chord = progression[i];
 
-    // Pad: the chord held for the whole bar, fading in and out.
-    for (final n in chord) {
-      tone(b, t0, bar, midi(n), midi(n), vol: 0.07, triangle: true, attack: 0.4, release: 0.5);
+    // Warm pad under each bar, overlapping the next a little.
+    dry.mix(pad([for (final n in chord) midi(n)], bar + beat, gain: t.padGain, cutoff: t.padCutoff, attack: 0.35), t0);
+
+    // Soft bass note.
+    dry.mix(pluck(midi(chord[0] - 12), bar, gain: 0.22, soft: 0.4), t0);
+
+    // Piano arpeggio, with a little human timing.
+    var k = 0;
+    for (var b = 0.0; b < 4 - 0.01; b += t.arpEvery) {
+      final n = chord[t.arp[k % t.arp.length] % chord.length] + t.arpOctave;
+      final jitter = (rng.nextDouble() - 0.5) * 0.02;
+      final vel = 0.11 + rng.nextDouble() * 0.05;
+      dry.mix(pluck(midi(n), 2.2, gain: vel), t0 + b * beat + jitter);
+      k++;
     }
 
-    // Bass: root on beats 1 and 3.
-    for (var q = 0; q < 4; q += 2) {
-      final n = chord[0] - 12;
-      tone(b, t0 + q * beat, beat * 1.8, midi(n), midi(n), vol: 0.16, triangle: true, attack: 0.02, release: 0.3);
+    // An occasional melody note, high and sparse.
+    if (t.melody && rng.nextDouble() < 0.7) {
+      final n = chord[rng.nextInt(chord.length)] + t.arpOctave + 12;
+      dry.mix(pluck(midi(n), 3, gain: 0.1, soft: 0.7), t0 + beat * (rng.nextBool() ? 1.5 : 2.5));
     }
 
-    // Arpeggio: soft eighth notes up through the chord.
-    if (arpVol > 0) {
-      for (var e = 0; e < 8; e += arpEvery) {
-        final n = chord[e % chord.length] + 12;
-        tone(b, t0 + e * beat / 2, beat / 2 * 0.95, midi(n), midi(n), vol: arpVol, duty: 0.5, attack: 0.01, release: 0.12);
-      }
+    if (t.bells && i.isOdd) {
+      dry.mix(bell(midi(chord[1] + 24), 3, gain: 0.05, bright: 0.5), t0 + beat * 3);
     }
 
-    // Melody.
-    var t = t0;
-    for (final (k, (d, si)) in phrase[i % 4].indexed) {
-      if (si != null) {
-        var n = scale[si] + melodyShift;
-        if (i >= 4 && i % 4 == 3 && k == phrase[i % 4].length - 1) n += 1;
-        tone(b, t, d * beat * 0.95, midi(n), midi(n), vol: melodyVol, triangle: true, vibrato: 4, attack: 0.05, release: 0.3);
-      }
-      t += d * beat;
-    }
-
-    // Heartbeat: a low lub-dub at the start of each bar.
-    if (heartbeat) {
-      tone(b, t0, 0.14, 70, 38, vol: 0.32, triangle: true, release: 0.05);
-      tone(b, t0 + 0.24, 0.12, 62, 34, vol: 0.22, triangle: true, release: 0.05);
-    }
-
-    // A distant bell on the last beat of every other bar.
-    if (bells && i.isOdd) {
-      final n = chord[1] + 24;
-      tone(b, t0 + 3 * beat, beat * 1.2, midi(n), midi(n), vol: 0.03, duty: 0.125, attack: 0.002, release: 0.6);
-      tone(b, t0 + 3 * beat, beat * 1.2, midi(n) * 1.007, midi(n) * 1.007, vol: 0.02, duty: 0.125, attack: 0.002, release: 0.6);
-    }
-
-    // Wind: a slow swell of soft low noise.
-    if (wind) noise(b, t0, bar, vol: 0.03, hold0: 30, hold1: 60, decay: 0.8);
-
-    if (!heartbeat && drone == null) {
-      // A very quiet shaker on the off-beats (calm tracks only).
-      for (var q = 0; q < 4; q++) {
-        noise(b, t0 + (q + 0.5) * beat, 0.03, vol: 0.012, decay: 9);
-      }
+    if (t.heartbeat) {
+      dry.mix(sine(0.25, 62, 38, env: perc(0.02, 7), gain: 0.35), t0);
+      dry.mix(sine(0.22, 55, 34, env: perc(0.02, 7), gain: 0.25), t0 + 0.28);
     }
   }
 
-  // Normalise, leaving plenty of headroom.
-  var peak = 0.0;
-  for (final v in b.s) {
-    peak = math.max(peak, v.abs());
+  // A drone under everything.
+  final droneNote = t.drone;
+  if (droneNote != null) {
+    dry.mix(pad([midi(droneNote), midi(droneNote + 7)], loop, gain: 0.08, cutoff: 500, attack: 0.02), 0);
   }
-  for (var i = 0; i < b.length; i++) {
-    b.s[i] = b.s[i] / peak * 0.7;
+
+  // Wind: slow swells of band-passed noise.
+  if (t.wind > 0) {
+    dry.mix(
+      noise(loop, cutoff: (x) => 500 + 400 * math.sin(x * math.pi * 6), q: 1.2,
+          env: (x) => 0.5 + 0.5 * math.sin(x * math.pi * 4 - 1), gain: t.wind),
+      0,
+    );
   }
-  writeWav(path, b);
+
+  final wet = reverb(dry, wet: t.wet, room: 0.86, damp: 0.4, tail: 3);
+  final out = foldLoop(wet, loop);
+  normalize(out, 0.7);
+  writeWav(path, out);
 }
 
 void main() {
-  // Fmaj7  Em7  Dm7  Cmaj7: warm and unhurried.
-  const fmaj7 = [53, 57, 60, 64], em7 = [52, 55, 59, 62], dm7 = [50, 53, 57, 60], cmaj7 = [48, 52, 55, 59];
-  song(
-    'assets/audio/music/menu.wav',
-    bpm: 72,
-    progression: [fmaj7, em7, dm7, cmaj7, fmaj7, em7, dm7, em7],
-    scale: [48, 50, 52, 55, 57, 60, 62, 64, 67],
-    seed: 5,
-  );
+  // Menu: Dmaj7  Bm7  Gmaj7  Asus4 - calm and hopeful.
+  compose('assets/audio/music/menu.wav', const Track(
+    bpm: 68,
+    seed: 2,
+    chords: [
+      [62, 66, 69, 73], [59, 62, 66, 69], [55, 59, 62, 66], [57, 62, 64, 69],
+      [62, 66, 69, 73], [59, 62, 66, 69], [55, 59, 62, 66], [57, 61, 64, 69],
+    ],
+    padCutoff: 1600,
+  ));
 
-  // Meadow. Am7  Fmaj7  Cmaj7  G6: calm, a little wistful.
-  const am7 = [45, 48, 52, 55], fm = [41, 45, 48, 52], cm = [48, 52, 55, 59], g6 = [43, 47, 50, 52];
-  song(
-    'assets/audio/music/level.wav',
-    bpm: 76,
-    progression: [am7, fm, cm, g6, am7, fm, cm, g6],
-    scale: [45, 48, 50, 52, 55, 57, 60, 62, 64],
-    seed: 9,
-  );
+  // Fallen Kingdom: Bm  G  D  A - warm and melancholic.
+  compose('assets/audio/music/level.wav', const Track(
+    bpm: 70,
+    seed: 4,
+    chords: [
+      [59, 62, 66], [55, 59, 62, 66], [62, 66, 69], [57, 61, 64, 69],
+      [59, 62, 66], [55, 59, 62, 66], [50, 57, 62, 66], [57, 61, 64],
+    ],
+    wind: 0.04,
+  ));
 
-  // Ruins. Dm  Bb  Gm  A (harmonic minor): slower, lower, a heartbeat.
-  const dm = [50, 53, 57, 62], bb = [46, 50, 53, 58], gm = [43, 46, 50, 55], a = [45, 49, 52, 57];
-  song(
-    'assets/audio/music/ruins.wav',
-    bpm: 64,
-    progression: [dm, bb, gm, a, dm, bb, gm, a],
-    scale: [38, 40, 41, 43, 45, 46, 49, 50, 53],
-    seed: 21,
-    arpVol: 0.025,
+  // Blue Ruins: Em  Cmaj7  Am  B - colder, slower, sparse, distant bells.
+  compose('assets/audio/music/ruins.wav', const Track(
+    bpm: 60,
+    seed: 8,
+    chords: [
+      [52, 55, 59, 66], [48, 52, 55, 59], [45, 48, 52, 59], [47, 51, 54, 57],
+      [52, 55, 59, 66], [48, 52, 55, 59], [45, 48, 52, 55], [47, 51, 54],
+    ],
+    padCutoff: 1000,
+    arp: [0, 2, 3, 1],
     arpEvery: 2,
-    melodyVol: 0.05,
-    heartbeat: true,
+    wind: 0.07,
     bells: true,
-  );
+    wet: 0.5,
+  ));
 
-  // Depths. A drone on D, with Dm, Eb, Dm, C#dim on top (Phrygian, tritones).
-  const dmLow = [50, 53, 57], eb = [51, 55, 58], dm2 = [50, 53, 57, 60], cdim = [49, 52, 55, 58];
-  song(
-    'assets/audio/music/depths.wav',
-    bpm: 54,
-    progression: [dmLow, eb, dm2, cdim, dmLow, eb, cdim, eb],
-    scale: [50, 51, 53, 55, 56, 58, 60, 62],
-    seed: 33,
-    arpVol: 0,
-    melodyVol: 0.045,
-    melodyShift: 12,
+  // Hollow Depths: drone on D; Dm(add9)  Eb  Dm  C#dim - dread.
+  compose('assets/audio/music/depths.wav', const Track(
+    bpm: 52,
+    seed: 12,
+    chords: [
+      [50, 53, 57, 64], [51, 55, 58], [50, 53, 57, 60], [49, 52, 55, 58],
+      [50, 53, 57, 64], [51, 55, 58, 62], [49, 52, 55, 58], [51, 55, 58],
+    ],
+    padCutoff: 700,
+    padGain: 0.08,
+    arp: [3, 0, 2],
+    arpEvery: 2,
+    arpOctave: 0,
+    melody: false,
+    wind: 0.1,
+    bells: true,
     heartbeat: true,
     drone: 38,
-    wind: true,
-    bells: true,
-  );
+    wet: 0.55,
+  ));
 }

@@ -11,7 +11,11 @@ import '../side/scene.dart';
 abstract final class Phys {
   static const double gravity = 900;
   static const double maxFall = 430;
-  static const double walk = 48;
+  static const double walk = 85;
+
+  /// Walking speeds up and slows down smoothly (px/s per second).
+  static const double walkAccel = 650;
+  static const double walkDecel = 900;
 
   /// Jump speed at zero and full charge. Full charge rises about 80 px
   /// (5 cells); a tap hops about 12 px.
@@ -421,7 +425,12 @@ class GameWorld {
           ..on = null;
         onSfx?.call(Sfx.jump);
       } else {
-        h.vx = dir * Phys.walk;
+        // Ease towards walking speed (or to a stop) instead of snapping.
+        final target = dir * Phys.walk;
+        final rate = (target == 0 || target.sign != h.vx.sign) && h.vx != 0 ? Phys.walkDecel : Phys.walkAccel;
+        final d = target - h.vx;
+        final step = rate * dt;
+        h.vx = d.abs() <= step ? target : h.vx + step * d.sign;
       }
     } else if (dir != 0) {
       // A little steering in the air.

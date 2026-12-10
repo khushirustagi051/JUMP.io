@@ -322,7 +322,7 @@ class ArtRenderer implements WorldRenderer {
 
   String _frame(HeroView h, double time) => switch (h.pose) {
         HeroPose.idle => 'idle${(time * 5).floor() % 4}',
-        HeroPose.walk => 'walk${(time * 9).floor() % 4}',
+        HeroPose.walk => 'walk${(time * 11).floor() % 4}',
         HeroPose.charge => h.charge < 0.25 ? 'crouch' : 'charge',
         HeroPose.jump => 'jump',
         HeroPose.apex => 'apex',
