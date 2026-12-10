@@ -36,10 +36,10 @@ Future<void> _shoot(WidgetTester tester, String name) async {
 }
 
 Widget _wrap(Widget child) => MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(fontFamily: 'PressStart2P'),
-      home: RepaintBoundary(key: _key, child: child),
-    );
+  debugShowCheckedModeBanner: false,
+  theme: ThemeData(fontFamily: 'PressStart2P'),
+  home: RepaintBoundary(key: _key, child: child),
+);
 
 /// Advances the game by [seconds] in 1/60 s frames.
 Future<void> _play(WidgetTester tester, double seconds) async {
@@ -56,7 +56,7 @@ void main() {
     GameAudio.musicVolume = 0;
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
-    final cinzel = FontLoader('Cinzel')..addFont(rootBundle.load('assets/fonts/Cinzel.ttf'));
+    final cinzel = FontLoader('GrenzeGotisch')..addFont(rootBundle.load('assets/fonts/GrenzeGotisch.ttf'));
     await cinzel.load();
   });
 
@@ -81,7 +81,9 @@ void main() {
     await _play(tester, 0.5);
     await _shoot(tester, '02_level_select');
 
-    SharedPreferences.setMockInitialValues({'journal': ['C', 'B', 'I']});
+    SharedPreferences.setMockInitialValues({
+      'journal': ['C', 'B', 'I'],
+    });
     await tester.pumpWidget(_wrap(const JournalScreen()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await _play(tester, 0.3);

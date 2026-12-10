@@ -726,6 +726,16 @@ class GameWorld {
   }
 
   void _act(PatternGroup g, Map<String, dynamic> r) {
+    // "group": act on another Long Game platform (e.g. the one you jump to).
+    final other = r['group'] as String?;
+    if (other != null) {
+      final rest = Map<String, dynamic>.of(r)..remove('group');
+      if (rest['cells'] != null && rest['target'] == null) rest.remove('cells');
+      for (final o in groups.where((x) => x.id == other)) {
+        _act(o, rest);
+      }
+      return;
+    }
     final targets =
         ((r['target'] ?? r['cells']) as List?)?.cast<num>().map((n) => n.toInt()) ??
         List.generate(g.cells.length, (i) => i);

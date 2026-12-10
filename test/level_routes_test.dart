@@ -47,6 +47,37 @@ String describe(LevelData level, Body b) {
   var finished = false;
   while (queue.isNotEmpty && !finished) {
     final from = queue.removeLast();
+    // Walking off either edge (some ledges must be walked off, not jumped from).
+    for (final dir in const [-1, 1]) {
+      w.reset();
+      w.hero
+        ..x = dir < 0 ? from.left + 2 : from.left + from.def.w - 2
+        ..y = from.top
+        ..apexY = from.top
+        ..grounded = true
+        ..on = from;
+      w
+        ..left = dir < 0
+        ..right = dir > 0;
+      var airborne = false;
+      for (var i = 0; i < 400; i++) {
+        w.step(1 / 120);
+        if (w.finished) {
+          finished = true;
+          break;
+        }
+        if (w.dead) break;
+        if (!w.hero.grounded) {
+          airborne = true;
+        } else if (airborne) {
+          final on = w.hero.on!;
+          if (identical(on, goal)) finished = true;
+          if (_standable(on) && !fakeFloors.contains(on) && seen.add(on)) queue.add(on);
+          break;
+        }
+        if (i > 60 && !airborne) break;
+      }
+    }
     // ignore: avoid_print
     if (const bool.fromEnvironment('DEBUG_SOLVER')) print('expand ${describe(level, from)}');
     // Half Gone: after one half drops you can still stand on the other.
@@ -113,7 +144,11 @@ void main() {
     test('${f.uri.pathSegments.last} can be finished', () {
       final level = LevelData.fromJson(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
       final (seen, finished) = solve(level);
-      expect(finished, isTrue, reason: 'finish not reachable. Reached:\n${seen.map((b) => describe(level, b)).join('\n')}');
+      expect(
+        finished,
+        isTrue,
+        reason: 'finish not reachable. Reached:\n${seen.map((b) => describe(level, b)).join('\n')}',
+      );
     });
   }
 }

@@ -1,7 +1,7 @@
 {
   "id": "level_02",
   "name": "Now You See Me",
-  "note": "Map: start (0,0) -> right (1,0) -> down a hole (1,-1) -> right (2,-1) -> up (2,0) to the finish. Invisible steps over spikes, a Delayed Troll bait ledge (the way on is the hole), a Long Game platform that drops if you stop, a hidden step straight up, and a fake finish.",
+  "note": "Map: start (0,0) -> right (1,0) -> down a hole (1,-1) -> right (2,-1) -> up (2,0) to the finish. Invisible steps over spikes, a Delayed Troll bait ledge (the way on is the hole), a ledge you must walk off (jump from it and the platform below crumbles), a Long Game platform that drops if you stop, a hidden step straight up, and a fake finish.",
   "minTimeMs": 12000,
   "parTimeMs": 120000,
   "deathTarget": 15,
@@ -11,7 +11,7 @@
   },
   "patterns": {
     "3": [
-      { "when": "charge", "do": "drop", "delayMs": 150 }
+      { "when": "jump", "do": "drop", "group": "2" }
     ],
     "2": [
       { "when": "stand", "ms": 900, "do": "drop" }
@@ -65,7 +65,7 @@
         "........................",
         "........................",
         "........................",
-        "..................222222",
+        "...................22222",
         "........................",
         "........................",
         "........................",

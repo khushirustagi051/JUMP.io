@@ -59,7 +59,12 @@ void main() {
   });
 
   test('walk over, charge, and land on a ledge 3 cells up', () {
-    final w = GameWorld(_level([_room({..._ground, 8: '....===.................'}), _top]));
+    final w = GameWorld(
+      _level([
+        _room({..._ground, 8: '....===.................'}),
+        _top,
+      ]),
+    );
     w.right = true;
     _run(w, 0.55);
     w.right = false;
@@ -99,7 +104,12 @@ void main() {
   });
 
   test('walking into spikes kills', () {
-    final w = GameWorld(_level([_room({10: '..P.....................', 11: '===========^^^^^^^^^^^^^'}), _top]));
+    final w = GameWorld(
+      _level([
+        _room({10: '..P.....................', 11: '===========^^^^^^^^^^^^^'}),
+        _top,
+      ]),
+    );
     w.right = true;
     _run(w, 4);
     expect(w.dead, isTrue);
@@ -125,7 +135,12 @@ void main() {
   });
 
   test('Fake Confidence collapses under you and is blamed', () {
-    final w = GameWorld(_level([_room(_ground), _room({1: '......................E.', 2: '....................====', 11: '....CCC.................'})]));
+    final w = GameWorld(
+      _level([
+        _room(_ground),
+        _room({1: '......................E.', 2: '....................====', 11: '....CCC.................'}),
+      ]),
+    );
     final c = w.bodies.firstWhere((b) => b.code == TileCode.fakeConfidence);
     w.hero
       ..x = 80
@@ -141,7 +156,12 @@ void main() {
   });
 
   test('The Betrayal slides away from a jump', () {
-    final w = GameWorld(_level([_room({..._ground, 8: '....BBB.................'}), _top]));
+    final w = GameWorld(
+      _level([
+        _room({..._ground, 8: '....BBB.................'}),
+        _top,
+      ]),
+    );
     final b = w.bodies.firstWhere((b) => b.code == TileCode.betrayal);
     w.right = true;
     _run(w, 0.55);
@@ -158,11 +178,27 @@ void main() {
     // Cells 0-5 at columns 8-13, row 8 (y 120). Right half: x 105..135.
     final patterns = {
       '1': [
-        {'when': 'land', 'first': true, 'cells': [3, 4, 5], 'do': 'drop', 'target': [3, 4, 5], 'delayMs': 150},
-        {'when': 'walk', 'dir': 1, 'cells': [0, 1, 2], 'do': 'spikes', 'target': [3, 4, 5]},
+        {
+          'when': 'land',
+          'first': true,
+          'cells': [3, 4, 5],
+          'do': 'drop',
+          'target': [3, 4, 5],
+          'delayMs': 150,
+        },
+        {
+          'when': 'walk',
+          'dir': 1,
+          'cells': [0, 1, 2],
+          'do': 'spikes',
+          'target': [3, 4, 5],
+        },
       ],
     };
-    LevelData level() => _level([_room({..._ground, 8: '........111111..........'}), _top], patterns: patterns);
+    LevelData level() => _level([
+      _room({..._ground, 8: '........111111..........'}),
+      _top,
+    ], patterns: patterns);
     void dropOn(GameWorld w, double x) {
       w.hero
         ..x = x
@@ -212,10 +248,12 @@ void main() {
   });
 
   test('a death leaves a body, and blood vanishes with a platform that drops', () {
-    final w = GameWorld(_level([
-      _room(_ground),
-      _room({1: '......................E.', 2: '....................====', 11: '....CCC.................'}),
-    ]));
+    final w = GameWorld(
+      _level([
+        _room(_ground),
+        _room({1: '......................E.', 2: '....................====', 11: '....CCC.................'}),
+      ]),
+    );
     final c = w.bodies.firstWhere((b) => b.code == TileCode.fakeConfidence);
     w.hero
       ..x = 80
@@ -242,14 +280,25 @@ void main() {
   });
 
   test('a sprung Long Game trap resets, so it is never a dead end', () {
-    final w = GameWorld(_level([
-      _room({..._ground, 8: '........111111..........'}),
-      _top,
-    ], patterns: {
-      '1': [
-        {'when': 'land', 'first': true, 'cells': [3, 4, 5], 'do': 'drop', 'target': [3, 4, 5]},
-      ],
-    }));
+    final w = GameWorld(
+      _level(
+        [
+          _room({..._ground, 8: '........111111..........'}),
+          _top,
+        ],
+        patterns: {
+          '1': [
+            {
+              'when': 'land',
+              'first': true,
+              'cells': [3, 4, 5],
+              'do': 'drop',
+              'target': [3, 4, 5],
+            },
+          ],
+        },
+      ),
+    );
     w.hero
       ..x = 180
       ..y = 110
@@ -263,10 +312,12 @@ void main() {
   });
 
   test('sprung traps put themselves back (no dead ends)', () {
-    final w = GameWorld(_level([
-      _room({..._ground, 8: '....HHHH....CCC....BBB..'}),
-      _top,
-    ]));
+    final w = GameWorld(
+      _level([
+        _room({..._ground, 8: '....HHHH....CCC....BBB..'}),
+        _top,
+      ]),
+    );
     final h = w.bodies.firstWhere((b) => b.code == TileCode.halfGone);
     final c = w.bodies.firstWhere((b) => b.code == TileCode.fakeConfidence);
     final b = w.bodies.firstWhere((b) => b.code == TileCode.betrayal);
@@ -315,11 +366,17 @@ void main() {
   });
 
   test('ground that crumbles when you charge a jump, but not when you walk', () {
-    LevelData lvl() => _level([_room({..._ground, 8: '........33333...........'}), _top], patterns: {
-          '3': [
-            {'when': 'charge', 'do': 'drop', 'delayMs': 150},
-          ],
-        });
+    LevelData lvl() => _level(
+      [
+        _room({..._ground, 8: '........33333...........'}),
+        _top,
+      ],
+      patterns: {
+        '3': [
+          {'when': 'charge', 'do': 'drop', 'delayMs': 150},
+        ],
+      },
+    );
     // Charging on it: the ground gives way.
     var w = GameWorld(lvl());
     w.hero
@@ -343,6 +400,49 @@ void main() {
     w.right = true;
     _run(w, 1);
     expect(w.groups.single.cells.every((c) => c.solid), isTrue);
+  });
+
+  test('jumping from a ledge drops the platform you jump to; walking off does not', () {
+    LevelData lvl() => _level(
+      [
+        _room({..._ground, 4: '....33333...............', 8: '...........22222........'}),
+        _top,
+      ],
+      patterns: {
+        '3': [
+          {'when': 'jump', 'do': 'drop', 'group': '2'},
+        ],
+      },
+    );
+    // Jump: the ledge you stand on holds, the one you jump to drops.
+    var w = GameWorld(lvl());
+    w.hero
+      ..x = 120
+      ..y = 50
+      ..apexY = 50
+      ..grounded = false;
+    _run(w, 0.3);
+    expect(w.hero.y, 60);
+    w.jumpHeld = true;
+    _run(w, 0.15);
+    w.jumpHeld = false;
+    _run(w, 0.1);
+    final ledge = w.groups.firstWhere((g) => g.id == '3');
+    final target = w.groups.firstWhere((g) => g.id == '2');
+    expect(ledge.cells.every((c) => c.solid), isTrue, reason: 'your own ledge holds');
+    expect(target.cells.every((c) => !c.solid), isTrue, reason: 'the platform you jump to drops');
+    // Walk off: the platform below stays.
+    w = GameWorld(lvl());
+    w.hero
+      ..x = 120
+      ..y = 50
+      ..apexY = 50
+      ..grounded = false;
+    _run(w, 0.3);
+    w.right = true;
+    _run(w, 1.2);
+    expect(w.groups.firstWhere((g) => g.id == '2').cells.every((c) => c.solid), isTrue);
+    expect(w.hero.y, 120, reason: 'landed on it');
   });
 
   test('every level file parses', () {

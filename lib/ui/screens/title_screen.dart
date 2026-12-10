@@ -123,7 +123,28 @@ class _TitlePainter extends CustomPainter {
       Offset.zero,
       Paint()
         ..imageFilter = ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14)
-        ..colorFilter = const ColorFilter.matrix(<double>[0.5, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 1, 0]),
+        ..colorFilter = const ColorFilter.matrix(<double>[
+          0.5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.55,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]),
     );
     final pic = rec.endRecording();
     _back = pic.toImageSync(size.width.ceil(), size.height.ceil());

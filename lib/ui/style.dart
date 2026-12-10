@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../contracts/audio.dart';
 
 /// Shared colours and text for the UI. The smooth look (default) uses the
-/// Cinzel serif with soft glows; build with PIXEL_ART=true for the original
+/// Grenze Gotisch blackletter with soft glows; build with PIXEL_ART=true for the original
 /// pixel font.
 abstract final class Ui {
   static const ink = Color(0xFF0B0910);
@@ -15,18 +15,40 @@ abstract final class Ui {
   static const locked = Color(0xFF3A3256);
   static const lockedText = Color(0xFF5A4F7E);
 
-  /// The smooth look (Cinzel, rounded controls) matches the painted art.
+  /// The smooth look (gothic blackletter, rounded controls) matches the art.
   static const smooth = true;
 
-  /// Cinzel reads smaller than the pixel font at the same size.
-  static const _scale = 1.45;
+  /// Grenze Gotisch reads smaller than the pixel font at the same size.
+  static const _scale = 1.7;
+
+  /// Blackletter is unreadable in capitals: ALL-CAPS strings are shown in
+  /// Title Case ("THE CLIMB" -> "The Climb").
+  static String text(String s) {
+    if (!smooth || s != s.toUpperCase()) return s;
+    const small = {'OF', 'THE', 'TO', 'A', 'AN', 'AND', 'FOR', 'IT', 'IS', 'IN', 'ON', 'AT', 'BY'};
+    var first = true;
+    return s.splitMapJoin(
+      RegExp(r"[A-Z']+"),
+      onMatch: (m) {
+        final w = m[0]!;
+        final keepSmall = !first && small.contains(w);
+        first = false;
+        if (keepSmall) return w.toLowerCase();
+        return w[0] + w.substring(1).toLowerCase();
+      },
+      onNonMatch: (n) {
+        if (n.contains(RegExp(r'[.!?\n]'))) first = true;
+        return n;
+      },
+    );
+  }
 
   static TextStyle style(double size, {Color color = white, double height = 1.45, bool bold = true}) => smooth
       ? TextStyle(
-          fontFamily: 'Cinzel',
+          fontFamily: 'GrenzeGotisch',
           fontSize: size * _scale,
-          fontVariations: [FontVariation('wght', bold ? 700 : 500)],
-          letterSpacing: size * 0.12,
+          fontVariations: [FontVariation('wght', bold ? 600 : 450)],
+          letterSpacing: size * 0.03,
           color: color,
           height: height * 0.85,
           shadows: [
@@ -43,7 +65,7 @@ abstract final class Ui {
         );
 }
 
-/// UI text: Cinzel with a soft shadow (or the pixel font in pixel mode).
+/// UI text: gothic blackletter with a soft shadow.
 class PxText extends StatelessWidget {
   const PxText(
     this.text,
@@ -62,7 +84,7 @@ class PxText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    text,
+    Ui.text(text),
     textAlign: align,
     style: Ui.style(size, color: color, height: height),
   );
@@ -129,7 +151,7 @@ class _PxButtonState extends State<PxButton> {
         child: Container(
           height: widget.height,
           decoration: decoration,
-          child: Center(child: Text(widget.label, style: textStyle)),
+          child: Center(child: Text(Ui.text(widget.label), style: textStyle)),
         ),
       ),
     );

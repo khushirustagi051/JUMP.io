@@ -196,7 +196,9 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     final margin = (viewH - LevelData.roomHeight) / 2;
     final tyc = math.min(ty, level.mapBottom + margin - viewH);
     final side = (viewW - LevelData.width) / 2;
-    final txc = tx.clamp(level.mapLeft - side, math.max(level.mapLeft - side, level.mapRight + side - viewW)).toDouble();
+    final txc = tx
+        .clamp(level.mapLeft - side, math.max(level.mapLeft - side, level.mapRight + side - viewW))
+        .toDouble();
     if (_camSnap) {
       _camX = txc;
       _camY = tyc;

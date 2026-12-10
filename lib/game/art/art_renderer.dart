@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import '../../contracts/game_contract.dart';
+import '../../ui/style.dart';
 import '../render/world_renderer.dart';
 import '../side/scene.dart';
 import '../side/side_renderer.dart';
@@ -232,10 +233,29 @@ class ArtRenderer implements WorldRenderer {
   /// The spikes are carved from Fallen Kingdom stone; tint them per biome.
   Paint get _spikePaint => _spikeTint;
   Paint _spikeTint = Paint()..filterQuality = FilterQuality.low;
+  Paint _flagTint = Paint()..filterQuality = FilterQuality.low;
   String _spikeBiome = '';
   void _tintFor(String biome) {
     if (biome == _spikeBiome) return;
     _spikeBiome = biome;
+    // The flag's red cloth and pale stone are recoloured to sit in each biome.
+    _flagTint = Paint()
+      ..filterQuality = FilterQuality.low
+      ..colorFilter = switch (biome) {
+        'Blue Ruins' => const ColorFilter.matrix(<double>[
+          0.26, 0.11, 0.08, 0, 0, //
+          0.3, 0.34, 0.08, 0, 0, //
+          0.64, 0.15, 0.26, 0, 0, //
+          0, 0, 0, 1, 0,
+        ]),
+        'Hollow Depths' => const ColorFilter.matrix(<double>[
+          0.6, 0.08, 0.12, 0, 0, //
+          0.2, 0.28, 0.12, 0, 0, //
+          0.44, 0.12, 0.48, 0, 0, //
+          0, 0, 0, 1, 0,
+        ]),
+        _ => null,
+      };
     _spikeTint = Paint()
       ..filterQuality = FilterQuality.low
       ..colorFilter = switch (biome) {
@@ -434,7 +454,7 @@ class ArtRenderer implements WorldRenderer {
         img,
         Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
         Rect.fromLTWH(x + 0.7 - fl.anchor.dx * k, y - fl.anchor.dy * k + 1, img.width * k, img.height * k),
-        _img,
+        _flagTint,
       );
       return;
     }
@@ -578,12 +598,12 @@ class ArtRenderer implements WorldRenderer {
   void _drawText(Canvas c, String text, double w, double y) {
     TextPainter painter(Color col) => TextPainter(
       text: TextSpan(
-        text: text,
+        text: Ui.text(text),
         style: TextStyle(
-          fontFamily: 'Cinzel',
-          fontSize: 11,
-          fontVariations: const [ui.FontVariation('wght', 700)],
-          letterSpacing: 1.6,
+          fontFamily: 'GrenzeGotisch',
+          fontSize: 15,
+          fontVariations: const [ui.FontVariation('wght', 600)],
+          letterSpacing: 0.4,
           color: col,
           height: 1,
         ),

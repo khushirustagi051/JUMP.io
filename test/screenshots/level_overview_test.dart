@@ -22,6 +22,8 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
+    final gothic = FontLoader('GrenzeGotisch')..addFont(rootBundle.load('assets/fonts/GrenzeGotisch.ttf'));
+    await gothic.load();
   });
 
   testWidgets('level maps', skip: !_enabled, (tester) async {
@@ -43,7 +45,10 @@ void main() {
       final cols = maxX - minX + 1, rows = maxY - minY + 1;
       final rec = ui.PictureRecorder();
       final c = ui.Canvas(rec);
-      c.drawRect(ui.Rect.fromLTWH(0, 0, cols * (pw + gap), rows * (ph + gap)), ui.Paint()..color = const ui.Color(0xFF101018));
+      c.drawRect(
+        ui.Rect.fromLTWH(0, 0, cols * (pw + gap), rows * (ph + gap)),
+        ui.Paint()..color = const ui.Color(0xFF101018),
+      );
       for (var i = 0; i < level.rooms.length; i++) {
         final r = level.rooms[i];
         final renderer = makeWorldRenderer();

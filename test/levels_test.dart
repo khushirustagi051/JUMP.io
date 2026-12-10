@@ -13,7 +13,7 @@ void main() {
   final dir = Directory('assets/levels');
   final files = dir.existsSync()
       ? (dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList()
-        ..sort((a, b) => a.path.compareTo(b.path)))
+          ..sort((a, b) => a.path.compareTo(b.path)))
       : <File>[];
 
   test('level folder exists', () => expect(dir.existsSync(), isTrue));
@@ -75,8 +75,11 @@ void main() {
               if (ch == 'E') finishes++;
               if ('PKEF'.contains(ch)) {
                 final below = cellAt(i, g + 1, c);
-                expect(below != null && _solid.contains(below) && below != '^', isTrue,
-                    reason: 'marker $ch in room $i row $g col $c needs a platform directly below it');
+                expect(
+                  below != null && _solid.contains(below) && below != '^',
+                  isTrue,
+                  reason: 'marker $ch in room $i row $g col $c needs a platform directly below it',
+                );
               }
             }
           }
