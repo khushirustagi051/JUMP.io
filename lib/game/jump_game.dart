@@ -13,7 +13,7 @@ import 'level/level_data.dart';
 import 'side/scene.dart';
 import 'render/world_renderer.dart';
 import 'side/side_renderer.dart';
-import 'smooth/smooth_renderer.dart';
+import 'art/art_renderer.dart';
 import 'world/world.dart';
 
 /// The game: loads a level, runs [GameWorld] at a fixed 120 Hz and draws it
@@ -40,7 +40,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
 
   late final LevelData level;
   late final GameWorld sim;
-  final WorldRenderer _renderer = usePixelArt ? SideRenderer() : SmoothRenderer();
+  final WorldRenderer _renderer = makeWorldRenderer();
   bool _loaded = false;
 
   double _acc = 0;
@@ -198,7 +198,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
 
     // The music darkens as you climb into each new zone.
     final music = switch (level.rooms[room].biome) {
-      'ruins' => Music.ruins,
+      'ruins' || 'blue' => Music.ruins,
       'depths' => Music.depths,
       _ => Music.level,
     };

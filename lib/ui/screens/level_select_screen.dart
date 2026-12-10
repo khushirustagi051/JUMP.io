@@ -59,13 +59,13 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
   }
 
   static String _biomeName(String b) => switch (b) {
-    'ruins' => 'FALLEN KINGDOM',
+    'ruins' || 'blue' => 'BLUE RUINS',
     'depths' => 'HOLLOW DEPTHS',
-    _ => 'SUNSET MEADOW',
+    _ => 'FALLEN KINGDOM',
   };
 
   static Color _accent(String b) => switch (b) {
-    'ruins' => const Color(0xFFC08098),
+    'ruins' || 'blue' => const Color(0xFF6FA8E0),
     'depths' => Ui.violet,
     _ => const Color(0xFFFFA55C),
   };
@@ -115,7 +115,7 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const PxText('FROM SUNSET\nTO DARKNESS.', 8, color: Ui.dim, height: 1.8),
+                        const PxText('FROM THE KINGDOM\nTO THE DEPTHS.', 8, color: Ui.dim, height: 1.8),
                         const Spacer(),
                         if (next != null)
                           PxButton(
@@ -156,8 +156,7 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: locked ? const Color(0xAA07060F) : const Color(0xBB0B0910),
-          border: Border.all(color: locked ? Ui.locked : accent, width: Ui.smooth ? 1.4 : 2),
-          borderRadius: Ui.smooth ? BorderRadius.circular(12) : null,
+          border: Border.all(color: locked ? Ui.locked : accent, width: 2),
         ),
         child: Row(
           children: [

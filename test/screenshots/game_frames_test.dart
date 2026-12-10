@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jump/contracts/audio.dart';
 import 'package:jump/contracts/game_contract.dart';
 import 'package:jump/contracts/levels.dart';
+import 'package:jump/game/art/art_assets.dart';
 import 'package:jump/game/jump_game.dart';
 import 'package:jump/ui/screens/game_screen.dart';
 import 'package:jump/ui/screens/level_select_screen.dart';
@@ -54,14 +55,14 @@ void main() {
     GameAudio.musicVolume = 0;
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
-    final cinzel = FontLoader('Cinzel')..addFont(rootBundle.load('assets/fonts/Cinzel.ttf'));
-    await cinzel.load();
   });
 
   testWidgets('frames', skip: !_enabled, (tester) async {
     tester.view.physicalSize = const Size(1560, 720);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    await tester.runAsync(ArtAssets.load);
+    expect(ArtAssets.instance, isNotNull);
 
     await tester.pumpWidget(_wrap(const TitleScreen()));
     await _play(tester, 0.5);

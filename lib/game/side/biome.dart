@@ -79,7 +79,7 @@ class Biome {
   final double vignette;
 
   static const meadow = Biome(
-    name: 'Sunset Meadow',
+    name: 'Fallen Kingdom',
     sky: [Color(0xFF3B2F6B), Color(0xFF8A4A86), Color(0xFFE0707A), Color(0xFFFFA55C), Color(0xFFFFD27A)],
     hasSun: true,
     sunX: 0.68,
@@ -113,7 +113,7 @@ class Biome {
   );
 
   static const ruins = Biome(
-    name: 'Fallen Kingdom',
+    name: 'Blue Ruins',
     sky: [Color(0xFF1E1B3E), Color(0xFF3D2F6A), Color(0xFF6E4A8A), Color(0xFFB8647A), Color(0xFFE8946A)],
     hasSun: true,
     sunX: 0.26,

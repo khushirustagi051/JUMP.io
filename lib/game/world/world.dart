@@ -79,6 +79,9 @@ class HeroState {
   /// Highest point (smallest y) since leaving the ground.
   double apexY = 0;
   Body? on;
+
+  /// Seconds left of the landing pose, and of the get-up pose after a respawn.
+  double landFor = 0, getUpFor = 0;
 }
 
 class _Gib {
@@ -299,6 +302,7 @@ class GameWorld {
   void retry() {
     _gibs.clear();
     reset();
+    hero.getUpFor = 0.45;
   }
 
   // --------------------------------------------------------------- step
@@ -312,6 +316,8 @@ class GameWorld {
 
   void step(double dt) {
     time += dt;
+    if (hero.landFor > 0) hero.landFor -= dt;
+    if (hero.getUpFor > 0) hero.getUpFor -= dt;
     if (bannerFor > 0) {
       bannerFor -= dt;
       if (bannerFor <= 0) banner = null;
@@ -487,6 +493,7 @@ class GameWorld {
     }
     onSfx?.call(Sfx.land);
     onLand?.call(fall);
+    if (fall > 20) h.landFor = 0.14;
     if (!b.code.isTrap) _blame = null;
 
     switch (b.code) {
@@ -943,16 +950,31 @@ class GameWorld {
   HeroView? heroView() {
     if (dead) return null;
     final h = hero;
-    final pose = h.grounded
-        ? (h.charging ? HeroPose.charge : HeroPose.idle)
-        : (h.vy < 0 ? HeroPose.jump : HeroPose.fall);
+    final HeroPose pose;
+    if (finished) {
+      pose = HeroPose.victory;
+    } else if (h.grounded) {
+      pose = h.charging
+          ? HeroPose.charge
+          : h.getUpFor > 0
+              ? HeroPose.getUp
+              : h.landFor > 0
+                  ? HeroPose.land
+                  : (h.vx != 0 ? HeroPose.walk : HeroPose.idle);
+    } else if (h.vy < -70) {
+      pose = HeroPose.jump;
+    } else if (h.vy < 70) {
+      pose = HeroPose.apex;
+    } else {
+      pose = h.y - h.apexY > 110 ? HeroPose.fallLong : HeroPose.fall;
+    }
     return HeroView(h.x, h.y, pose: pose, facing: h.facing, charge: h.charge);
   }
 
   Biome biomeAt(double y) => biomeNamed(level.rooms[level.roomAt(y)].biome);
 
   static Biome biomeNamed(String name) => switch (name) {
-        'ruins' => Biome.ruins,
+        'ruins' || 'blue' => Biome.ruins,
         'depths' => Biome.depths,
         _ => Biome.meadow,
       };

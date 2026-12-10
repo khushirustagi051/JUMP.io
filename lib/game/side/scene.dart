@@ -45,7 +45,7 @@ class Decor {
   final int seed;
 }
 
-enum HeroPose { idle, charge, jump, fall }
+enum HeroPose { idle, walk, charge, jump, apex, fall, fallLong, land, getUp, victory }
 
 /// The player as the renderer sees it. (x, y) is the bottom centre.
 class HeroView {

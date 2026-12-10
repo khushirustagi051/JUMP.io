@@ -77,10 +77,10 @@ abstract final class HeroArt {
 
   static void draw(Px g, HeroView h, double time) {
     final frame = switch (h.pose) {
-      HeroPose.idle => idle,
-      HeroPose.charge => charge,
-      HeroPose.jump => jump,
-      HeroPose.fall => fall,
+      HeroPose.idle || HeroPose.walk || HeroPose.victory || HeroPose.getUp => idle,
+      HeroPose.charge || HeroPose.land => charge,
+      HeroPose.jump || HeroPose.apex => jump,
+      HeroPose.fall || HeroPose.fallLong => fall,
     };
     final flip = h.facing < 0;
     final x0 = (h.x - 7).roundToDouble();
@@ -90,8 +90,8 @@ abstract final class HeroArt {
     final back = flip ? 1.0 : -1.0;
     final startX = flip ? x0 + 12 : x0 + 1;
     final lift = switch (h.pose) {
-      HeroPose.fall => -1.2,
-      HeroPose.jump => 0.9,
+      HeroPose.fall || HeroPose.fallLong => -1.2,
+      HeroPose.jump || HeroPose.apex => 0.9,
       _ => 0.35,
     };
     for (var i = 0; i < 9; i++) {

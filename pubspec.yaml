@@ -69,6 +69,7 @@ flutter:
   assets:
     - assets/levels/
     - assets/images/
+    - assets/images/art/
     - assets/audio/sfx/
     - assets/audio/music/
 
@@ -76,6 +77,3 @@ flutter:
     - family: PressStart2P
       fonts:
         - asset: assets/fonts/PressStart2P-Regular.ttf
-    - family: Cinzel
-      fonts:
-        - asset: assets/fonts/Cinzel.ttf
