@@ -15,6 +15,7 @@ import 'package:jump/contracts/levels.dart';
 import 'package:jump/game/art/art_assets.dart';
 import 'package:jump/game/jump_game.dart';
 import 'package:jump/ui/screens/game_screen.dart';
+import 'package:jump/ui/screens/journal_screen.dart';
 import 'package:jump/ui/screens/level_select_screen.dart';
 import 'package:jump/ui/screens/title_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +73,12 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await _play(tester, 0.5);
     await _shoot(tester, '02_level_select');
+
+    SharedPreferences.setMockInitialValues({'journal': ['C', 'B', 'I']});
+    await tester.pumpWidget(_wrap(const JournalScreen()));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await _play(tester, 0.3);
+    await _shoot(tester, '02b_journal');
 
     await tester.pumpWidget(_wrap(const GameScreen(level: LevelInfo('sandbox', 'Sandbox', 0))));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));

@@ -9,6 +9,7 @@ import '../../data/progress.dart';
 import '../live_scene.dart';
 import '../style.dart';
 import 'game_screen.dart';
+import 'journal_screen.dart';
 import 'title_screen.dart';
 
 /// What the level select knows about a level file.
@@ -117,6 +118,12 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                         const SizedBox(height: 14),
                         const PxText('FROM THE KINGDOM\nTO THE DEPTHS.', 8, color: Ui.dim, height: 1.8),
                         const Spacer(),
+                        PxButton(
+                          'TRAP JOURNAL',
+                          height: 44,
+                          onTap: () => Navigator.of(context).push(fadeRoute(const JournalScreen())),
+                        ),
+                        const SizedBox(height: 10),
                         if (next != null)
                           PxButton(
                             progress!.best(next.info.id) == null ? 'PLAY' : 'CONTINUE',

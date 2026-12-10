@@ -21,6 +21,14 @@ class Progress {
   int get unlocked => _prefs.getInt('unlocked') ?? 0;
 
   bool get soundOn => _prefs.getBool('sound') ?? true;
+
+  /// Trap codes the player has set off at least once (for the journal).
+  Set<String> get discovered => (_prefs.getStringList('journal') ?? const []).toSet();
+
+  Future<void> discover(String code) async {
+    final d = discovered;
+    if (d.add(code)) await _prefs.setStringList('journal', d.toList());
+  }
   Future<void> setSound(bool on) => _prefs.setBool('sound', on);
 
   LevelBest? best(String levelId) {

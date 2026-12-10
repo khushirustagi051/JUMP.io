@@ -118,6 +118,13 @@ class _Corpse {
   bool resting = false;
 }
 
+/// A puff of dust kicked up by a jump or a landing.
+class _Dust {
+  _Dust(this.x, this.y, this.vx, this.vy, this.r);
+  double x, y, vx, vy, r, age = 0;
+  static const life = 0.45;
+}
+
 class _Gib {
   _Gib(this.x, this.y, this.vx, this.vy, this.size, this.kind);
   double x, y, vx, vy;
@@ -215,6 +222,21 @@ class GameWorld {
   late final List<Marker> checkpoints;
   final List<_Mark> _marks = [];
   final List<_Corpse> _corpses = [];
+  final List<_Dust> _dust = [];
+
+  /// Dust puffs: (x, y, radius, opacity).
+  List<(double, double, double, double)> dustViews() => [
+        for (final d in _dust) (d.x, d.y, d.r * (1 + d.age * 2.2), 0.55 * (1 - d.age / _Dust.life)),
+      ];
+
+  void _puff(double x, double y, int n, double spread) {
+    final rng = Rng((time * 1000).toInt() + n);
+    for (var i = 0; i < n; i++) {
+      final side = i.isEven ? 1 : -1;
+      _dust.add(_Dust(x + side * rng.range(1, 4), y - rng.range(0, 2), side * rng.range(10, spread), -rng.range(4, 16), rng.range(1.2, 2.4)));
+    }
+    if (_dust.length > 60) _dust.removeRange(0, _dust.length - 60);
+  }
 
   /// Blood that can be seen right now.
   List<Splat> get splats => [
@@ -401,6 +423,14 @@ class GameWorld {
     }
     _updateGibs(dt);
     _updateCorpses(dt);
+    for (final d in _dust) {
+      d.age += dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vx *= 1 - 3 * dt;
+      d.vy *= 1 - 3 * dt;
+    }
+    _dust.removeWhere((d) => d.age >= _Dust.life);
     _updateTraps(dt);
     _updatePatterns(dt);
     if (dead) {
@@ -443,6 +473,7 @@ class GameWorld {
           ..grounded = false
           ..apexY = h.y
           ..on = null;
+        _puff(h.x, h.y, 4, 25);
         onSfx?.call(Sfx.jump);
       } else {
         // Ease towards walking speed (or to a stop) instead of snapping.
@@ -460,6 +491,7 @@ class GameWorld {
 
     // Gravity.
     final gMul = gravityAt(h.x, h.y);
+    if (gMul < 1) _discover(TileCode.gravity);
     if (gMul < 1 && !h.grounded) _blame ??= DeathCause.gravity;
     h.vy = math.min(Phys.maxFall, h.vy + Phys.gravity * gMul * dt);
 
@@ -585,6 +617,12 @@ class GameWorld {
     onSfx?.call(Sfx.land);
     onLand?.call(fall);
     if (fall > 20) h.landFor = 0.14;
+    if (fall > 12) _puff(h.x, h.y, fall > 90 ? 10 : 6, fall > 90 ? 55 : 35);
+    // A long drop knocks you off balance for a moment.
+    if (fall > 100) {
+      h.landFor = 0.32;
+      lockFor = math.max(lockFor, 0.22);
+    }
     if (!b.code.isTrap) _blame = null;
 
     switch (b.code) {
@@ -1055,6 +1093,7 @@ class GameWorld {
     dead = true;
     deadFor = 0;
     deathCause = cause;
+    if (cause == DeathCause.spikes) _discover(TileCode.spikes);
     fallScreens = fall / LevelData.roomHeight;
     h.charging = false;
     _spawnGibs(h.x, h.y - 8, fall);

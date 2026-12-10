@@ -90,6 +90,9 @@ class ArtRenderer implements WorldRenderer {
     for (final f in s.flags) {
       _flag(canvas, f.$1, f.$2, s.time);
     }
+    for (final (x, y, r, a) in s.dust) {
+      canvas.drawCircle(Offset(x, y - r * 0.4), r, _p..color = Color.fromRGBO(226, 214, 196, a));
+    }
     final hero = s.hero;
     if (hero != null) _hero(canvas, hero, s.time);
     for (final g in s.gibs) {

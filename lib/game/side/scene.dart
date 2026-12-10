@@ -96,6 +96,7 @@ class SideScene {
     this.walls = false,
     this.corpses = const [],
     this.roomLeft = 0,
+    this.dust = const [],
     this.wallLeft = true,
     this.wallRight = true,
   });
@@ -140,5 +141,8 @@ class SideScene {
   /// World x of the current room's left edge, and which sides are the edge
   /// of the map (walls) rather than a way into the next room.
   final double roomLeft;
+
+  /// Dust puffs: (x, y, radius, opacity).
+  final List<(double, double, double, double)> dust;
   final bool wallLeft, wallRight;
 }

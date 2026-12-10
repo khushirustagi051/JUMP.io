@@ -20,8 +20,10 @@ class _GameScreenState extends State<GameScreen> {
   late final JumpGame _game = JumpGame(
     levelId: widget.level.id,
     settings: const GameSettings(),
-    callbacks: GameCallbacks(onLevelComplete: _saveRun),
+    callbacks: GameCallbacks(onLevelComplete: _saveRun, onTrapDiscovered: _discover),
   );
+
+  Future<void> _discover(TileCode t) async => (await Progress.load()).discover(t.code);
 
   Future<void> _saveRun(RunResult r) async {
     final p = await Progress.load();

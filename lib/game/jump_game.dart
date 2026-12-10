@@ -244,6 +244,7 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       decor: [for (final d in sim.decor) if (visible(d.y - 30, 30)) d],
       splats: sim.splats,
       corpses: sim.corpses(),
+      dust: sim.dustViews(),
       gibs: sim.gibViews(),
       hero: sim.heroView(),
       banner: sim.banner,
