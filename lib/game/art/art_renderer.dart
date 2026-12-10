@@ -599,14 +599,7 @@ class ArtRenderer implements WorldRenderer {
     TextPainter painter(Color col) => TextPainter(
       text: TextSpan(
         text: Ui.text(text),
-        style: TextStyle(
-          fontFamily: 'GrenzeGotisch',
-          fontSize: 15,
-          fontVariations: const [ui.FontVariation('wght', 600)],
-          letterSpacing: 0.4,
-          color: col,
-          height: 1,
-        ),
+        style: TextStyle(fontFamily: 'Amarante', fontSize: 13, letterSpacing: 1.2, color: col, height: 1),
       ),
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,

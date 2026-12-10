@@ -1,0 +1,93 @@
+{
+ "THE CLIMB": {
+  "file": "assets/images/ui/text_00.png",
+  "size": [
+   362,
+   170
+  ]
+ },
+ "FROM THE KINGDOM\nTO THE DEPTHS.": {
+  "file": "assets/images/ui/text_01.png",
+  "size": [
+   452,
+   98
+  ]
+ },
+ "TRUST ISSUES": {
+  "file": "assets/images/ui/text_02.png",
+  "size": [
+   374,
+   60
+  ]
+ },
+ "BETRAYAL BOULEVARD": {
+  "file": "assets/images/ui/text_03.png",
+  "size": [
+   534,
+   72
+  ]
+ },
+ "NOW YOU SEE ME": {
+  "file": "assets/images/ui/text_04.png",
+  "size": [
+   418,
+   66
+  ]
+ },
+ "SPIN DOCTOR": {
+  "file": "assets/images/ui/text_05.png",
+  "size": [
+   326,
+   64
+  ]
+ },
+ "COMING SOON": {
+  "file": "assets/images/ui/text_06.png",
+  "size": [
+   268,
+   34
+  ]
+ },
+ "01": {
+  "file": "assets/images/ui/text_07.png",
+  "size": [
+   82,
+   114
+  ]
+ },
+ "02": {
+  "file": "assets/images/ui/text_08.png",
+  "size": [
+   88,
+   114
+  ]
+ },
+ "03": {
+  "file": "assets/images/ui/text_09.png",
+  "size": [
+   90,
+   112
+  ]
+ },
+ "04": {
+  "file": "assets/images/ui/text_10.png",
+  "size": [
+   92,
+   112
+  ]
+ },
+ "TRAP JOURNAL": {
+  "file": "assets/images/ui/text_11.png",
+  "size": [
+   340,
+   78
+  ]
+ },
+ "CONTINUE": {
+  "file": "assets/images/ui/text_12.png",
+  "size": [
+   272,
+   84
+  ]
+ }
+}

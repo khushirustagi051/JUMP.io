@@ -22,7 +22,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
-    final gothic = FontLoader('GrenzeGotisch')..addFont(rootBundle.load('assets/fonts/GrenzeGotisch.ttf'));
+    final gothic = FontLoader('Amarante')..addFont(rootBundle.load('assets/fonts/Amarante-Regular.ttf'));
     await gothic.load();
   });
 

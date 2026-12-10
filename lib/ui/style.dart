@@ -1,10 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../contracts/audio.dart';
 
-/// Shared colours and text for the UI. The smooth look (default) uses the
-/// Grenze Gotisch blackletter with soft glows; build with PIXEL_ART=true for the original
-/// pixel font.
+/// Shared colours and text for the UI.
+///
+/// Text that appears on the level-select mockup is drawn with the lettering
+/// cut from that mockup (tool/make_ui_text.py); everything else uses the
+/// closest free fonts: Amarante for headings and labels, Cormorant SC for
+/// small text. Build with PIXEL_ART=true for the original pixel font.
 abstract final class Ui {
   static const ink = Color(0xFF0B0910);
   static const white = Color(0xFFF4F0EA);
@@ -15,40 +21,44 @@ abstract final class Ui {
   static const locked = Color(0xFF3A3256);
   static const lockedText = Color(0xFF5A4F7E);
 
-  /// The smooth look (gothic blackletter, rounded controls) matches the art.
+  /// The smooth look (painted lettering, rounded controls) matches the art.
   static const smooth = true;
 
-  /// Grenze Gotisch reads smaller than the pixel font at the same size.
-  static const _scale = 1.7;
+  /// The display fonts read smaller than the pixel font at the same size.
+  static const _scale = 1.6;
 
-  /// Blackletter is unreadable in capitals: ALL-CAPS strings are shown in
-  /// Title Case ("THE CLIMB" -> "The Climb").
-  static String text(String s) {
-    if (!smooth || s != s.toUpperCase()) return s;
-    const small = {'OF', 'THE', 'TO', 'A', 'AN', 'AND', 'FOR', 'IT', 'IS', 'IN', 'ON', 'AT', 'BY'};
-    var first = true;
-    return s.splitMapJoin(
-      RegExp(r"[A-Z']+"),
-      onMatch: (m) {
-        final w = m[0]!;
-        final keepSmall = !first && small.contains(w);
-        first = false;
-        if (keepSmall) return w.toLowerCase();
-        return w[0] + w.substring(1).toLowerCase();
-      },
-      onNonMatch: (n) {
-        if (n.contains(RegExp(r'[.!?\n]'))) first = true;
-        return n;
-      },
-    );
+  /// Text kept as written (the gothic fonts read fine in capitals).
+  static String text(String s) => s;
+
+  /// Lettering images cut from the mockup: text -> (asset, height on the
+  /// mockup in pixels).
+  static final Map<String, (String, double)> lettering = {};
+
+  /// The mockup's height in pixels: lettering is drawn at the same share of
+  /// the screen height as it had there.
+  static const _mockHeight = 544.0;
+
+  static String _key(String s) => s.toUpperCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  static Future<void> loadLettering() async {
+    try {
+      final j = jsonDecode(await rootBundle.loadString('assets/images/ui/text.json')) as Map<String, dynamic>;
+      for (final e in j.entries) {
+        final v = e.value as Map<String, dynamic>;
+        // Images were upscaled 2x from the mockup.
+        lettering[_key(e.key)] = (v['file'] as String, ((v['size'] as List)[1] as num).toDouble() / 2);
+      }
+    } catch (_) {}
   }
+
+  /// The mockup's lettering for [s], if there is one.
+  static (String, double)? letteringFor(String s) => smooth ? lettering[_key(s)] : null;
 
   static TextStyle style(double size, {Color color = white, double height = 1.45, bool bold = true}) => smooth
       ? TextStyle(
-          fontFamily: 'GrenzeGotisch',
-          fontSize: size * _scale,
-          fontVariations: [FontVariation('wght', bold ? 600 : 450)],
-          letterSpacing: size * 0.03,
+          fontFamily: size < 9 ? 'CormorantSC' : 'Amarante',
+          fontSize: size * (size < 9 ? _scale * 1.15 : _scale),
+          letterSpacing: size * 0.06,
           color: color,
           height: height * 0.85,
           shadows: [
@@ -65,7 +75,8 @@ abstract final class Ui {
         );
 }
 
-/// UI text: gothic blackletter with a soft shadow.
+/// UI text: the mockup's own lettering when it has these words, otherwise
+/// the matching font.
 class PxText extends StatelessWidget {
   const PxText(
     this.text,
@@ -83,11 +94,44 @@ class PxText extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => Text(
-    Ui.text(text),
-    textAlign: align,
-    style: Ui.style(size, color: color, height: height),
-  );
+  Widget build(BuildContext context) {
+    final art = Ui.letteringFor(text);
+    if (art != null) return Lettering(art, dimmed: color == Ui.locked || color == Ui.lockedText);
+    return Text(
+      Ui.text(text),
+      textAlign: align,
+      style: Ui.style(size, color: color, height: height),
+    );
+  }
+}
+
+/// A piece of lettering cut from the mockup, at the size it had there.
+class Lettering extends StatelessWidget {
+  const Lettering(this.art, {super.key, this.dimmed = false});
+  final (String, double) art;
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final (file, mockHeight) = art;
+    final h = mockHeight * MediaQuery.sizeOf(context).height / Ui._mockHeight;
+    Widget img = Image.asset(file, height: h, filterQuality: FilterQuality.medium);
+    if (dimmed) {
+      img = Opacity(
+        opacity: 0.45,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            0.3, 0.4, 0.2, 0, 0, //
+            0.28, 0.38, 0.22, 0, 0, //
+            0.35, 0.4, 0.3, 0, 0, //
+            0, 0, 0, 1, 0,
+          ]),
+          child: img,
+        ),
+      );
+    }
+    return img;
+  }
 }
 
 /// A button that sinks when pressed: rounded and translucent in the smooth
@@ -151,7 +195,11 @@ class _PxButtonState extends State<PxButton> {
         child: Container(
           height: widget.height,
           decoration: decoration,
-          child: Center(child: Text(Ui.text(widget.label), style: textStyle)),
+          child: Center(
+            child: Ui.letteringFor(widget.label) != null
+                ? Lettering(Ui.letteringFor(widget.label)!)
+                : Text(Ui.text(widget.label), style: textStyle),
+          ),
         ),
       ),
     );

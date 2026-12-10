@@ -13,6 +13,7 @@ Future<void> main() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await ArtAssets.load();
   await TitleArt.load();
+  await Ui.loadLettering();
   final progress = await Progress.load();
   if (!progress.soundOn) {
     GameAudio.sfxVolume = 0;
@@ -31,7 +32,7 @@ class JumpApp extends StatelessWidget {
       title: 'JUMP',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        fontFamily: 'GrenzeGotisch',
+        fontFamily: 'Amarante',
         scaffoldBackgroundColor: Ui.ink,
         colorScheme: const ColorScheme.dark(primary: Ui.gold, surface: Ui.ink),
       ),

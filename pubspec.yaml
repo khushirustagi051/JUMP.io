@@ -70,6 +70,7 @@ flutter:
     - assets/levels/
     - assets/images/
     - assets/images/art/
+    - assets/images/ui/
     - assets/audio/sfx/
     - assets/audio/music/
 
@@ -77,6 +78,9 @@ flutter:
     - family: PressStart2P
       fonts:
         - asset: assets/fonts/PressStart2P-Regular.ttf
-    - family: GrenzeGotisch
+    - family: Amarante
       fonts:
-        - asset: assets/fonts/GrenzeGotisch.ttf
+        - asset: assets/fonts/Amarante-Regular.ttf
+    - family: CormorantSC
+      fonts:
+        - asset: assets/fonts/CormorantSC-Bold.ttf

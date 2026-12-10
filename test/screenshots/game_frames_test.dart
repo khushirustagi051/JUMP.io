@@ -18,6 +18,7 @@ import 'package:jump/ui/screens/game_screen.dart';
 import 'package:jump/ui/screens/journal_screen.dart';
 import 'package:jump/ui/screens/level_select_screen.dart';
 import 'package:jump/ui/screens/title_screen.dart';
+import 'package:jump/ui/style.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _enabled = bool.fromEnvironment('SCREENSHOTS');
@@ -56,8 +57,12 @@ void main() {
     GameAudio.musicVolume = 0;
     final loader = FontLoader('PressStart2P')..addFont(rootBundle.load('assets/fonts/PressStart2P-Regular.ttf'));
     await loader.load();
-    final cinzel = FontLoader('GrenzeGotisch')..addFont(rootBundle.load('assets/fonts/GrenzeGotisch.ttf'));
-    await cinzel.load();
+    for (final (family, file) in const [
+      ('Amarante', 'Amarante-Regular.ttf'),
+      ('CormorantSC', 'CormorantSC-Bold.ttf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file'))).load();
+    }
   });
 
   testWidgets('frames', skip: !_enabled, (tester) async {
@@ -66,6 +71,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(ArtAssets.load);
     await tester.runAsync(TitleArt.load);
+    await tester.runAsync(Ui.loadLettering);
     expect(ArtAssets.instance, isNotNull);
 
     await tester.pumpWidget(_wrap(const TitleScreen()));
@@ -79,6 +85,8 @@ void main() {
     await tester.pumpWidget(_wrap(const LevelSelectScreen()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await _play(tester, 0.5);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await _play(tester, 0.2);
     await _shoot(tester, '02_level_select');
 
     SharedPreferences.setMockInitialValues({
