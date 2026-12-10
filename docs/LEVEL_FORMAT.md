@@ -1,6 +1,6 @@
-# Level format (v3: landscape side-view climber)
+# Level format (v4: landscape, rooms in every direction)
 
-A level is a stack of screens ("rooms"), drawn as text grids. The player starts at the bottom and climbs to the finish flag. Levels live in `assets/levels/<id>.json`. Check one with:
+A level is a map of screens ("rooms"), drawn as text grids. The path can go left, right, up and down to the finish flag. Levels live in `assets/levels/<id>.json`. Check one with:
 
 ```
 flutter test test/levels_test.dart
@@ -8,7 +8,14 @@ flutter test test/levels_test.dart
 
 ## A room
 
-Every room is **24 columns × 12 rows** (landscape). One cell is 1 metre in the HUD. Write rows top first. Rooms are listed **bottom room first**, and the top row of one room sits right under the bottom row of the room above it.
+Every room is **24 columns × 12 rows** (landscape). Write rows top first.
+
+Each room says where it sits on the level map with `"at": [x, y]` (x to the right, y **upwards**): `[0, 0]` is the start, `[1, 0]` is to its right, `[0, 1]` above it, `[1, -1]` below and to the right. Rooms must not overlap, and every room must touch another.
+
+- **Between neighbouring rooms there is no wall**: walk or jump across the edge and the camera follows. The outer edges of the map are walls.
+- **Going down**: leave a gap in a room's bottom row and you drop into the room below. Put somewhere to land within 11 rows.
+- **The bottom row of the map** (a room with no room below it) is solid ground; falling out of the bottom of the map is fatal.
+- Room 1 in the list should be the starting room. Without `"at"`, rooms stack upwards in order.
 
 ```
 "........................",   row 0  (top: partly behind the HUD)
@@ -18,7 +25,7 @@ Every room is **24 columns × 12 rows** (landscape). One cell is 1 metre in the 
 "========================"    row 11 (bottom corners: behind the buttons)
 ```
 
-To jump from one screen into the next, an exit platform on row **r** reaches an entry platform on row **r + 8** of the next screen (4 rows up). For example, exit on row 3 and enter on row 11.
+To climb from one screen into the one above, an exit platform on row **r** reaches an entry platform on row **r + 8** of the room above (4 rows up): for example, exit on row 3 and enter on row 11. Sideways, keep the platforms at the same row on both sides of the edge (or within a jump).
 
 ## Characters
 
@@ -103,8 +110,8 @@ Hold to charge, then release. Press left or right while charging to aim (you can
     "D": { "aheadPx": 90 }
   },
   "rooms": [
-    { "biome": "meadow", "grid": [ "20 strings of 12 characters" ] },
-    { "biome": "ruins",  "grid": [ "..." ] }
+    { "at": [0, 0], "biome": "kingdom", "grid": [ "12 strings of 24 characters" ] },
+    { "at": [1, 0], "biome": "blue",    "grid": [ "..." ] }
   ]
 }
 ```
@@ -117,13 +124,16 @@ Hold to charge, then release. Press left or right while charging to aim (you can
 | `parTimeMs` | Finish under this for the 3rd star |
 | `deathTarget` | Die this many times or fewer for the 2nd star |
 | `params` | Optional tuning (defaults shown above). `B.triggerPx` is how close you get before it slides (15 px = 1 cell). `D.aheadPx` is how far above it looks for a ledge to spike |
-| `rooms[].biome` | `meadow` (sunset), `ruins` (dusk) or `depths` (dark purple) |
+| `rooms[].at` | `[x, y]`: the room's place on the level map, y upwards |
+| `rooms[].biome` | `kingdom` (Fallen Kingdom), `blue` (Blue Ruins) or `depths` (Hollow Depths) |
 
 ## Rules the checker enforces
 
 - Every room is exactly 20 rows of 12 known characters.
-- Exactly one `P` and one `E`, with the finish above the start.
-- `P`, `K`, `F` and `E` each have a platform (not spikes) directly below.
+- Exactly one `P` and one `E`.
+- Rooms don't overlap, and they all connect.
+- `P`, `K`, `F` and `E` stand on a platform (it may be the top row of the room below).
+- `flutter test test/level_routes_test.dart` proves the finish can be reached with real jumps.
 
 ## Rules of thumb
 
