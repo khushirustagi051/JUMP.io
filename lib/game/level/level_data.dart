@@ -6,10 +6,15 @@ enum MarkerKind { start, checkpoint, finish, fakeFinish }
 /// A platform as written in the level file, in world pixels.
 /// World y grows downwards; room 0 (the bottom room) spans y 0..300.
 class PlatDef {
-  const PlatDef(this.x, this.y, this.w, this.h, this.code, this.room);
+  const PlatDef(this.x, this.y, this.w, this.h, this.code, this.room, {this.group, this.cell = 0});
   final double x, y, w, h;
   final TileCode code;
   final int room;
+
+  /// Pattern platforms: the digit naming the group, and this cell's index
+  /// in it (0 = leftmost).
+  final String? group;
+  final int cell;
 }
 
 /// A start, checkpoint or finish. (x, y) is the bottom centre of the cell,
@@ -52,10 +57,11 @@ class LevelData {
     required this.plats,
     required this.markers,
     required this.zones,
+    required this.patterns,
   });
 
-  static const int cols = 12;
-  static const int rows = 20;
+  static const int cols = 24;
+  static const int rows = 12;
   static const double cell = 15;
   static const double width = cols * cell;
   static const double roomHeight = rows * cell;
@@ -77,6 +83,9 @@ class LevelData {
   final List<Marker> markers;
   final List<Zone> zones;
 
+  /// Rules for pattern platforms, by digit (docs/LEVEL_FORMAT.md).
+  final Map<String, List<Map<String, dynamic>>> patterns;
+
   /// Top edge (world y) of room [i]. Room 0 is the bottom room.
   static double roomTop(int i) => -i * roomHeight;
 
@@ -95,7 +104,8 @@ class LevelData {
 
   num param(String code, String key, num fallback) => params[code]?[key] ?? fallback;
 
-  static const _platCodes = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^'};
+  static const _digits = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+  static const _platCodes = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^', ..._digits};
   static const _markerCodes = {
     'P': MarkerKind.start,
     'K': MarkerKind.checkpoint,
@@ -169,6 +179,13 @@ class LevelData {
       } else if (g == total - 1) {
         h = 30; // the very bottom row is solid ground
       }
+      if (_digits.contains(ch)) {
+        // One body per cell, so each cell can drop or grow spikes alone.
+        for (var c = c0; c <= c1; c++) {
+          plats.add(PlatDef(c * cell, yOfRow(g), cell, h, TileCode.pattern, roomOfRow(g), group: ch, cell: c - c0));
+        }
+        continue;
+      }
       plats.add(PlatDef(c0 * cell, yOfRow(g), (c1 - c0 + 1) * cell, h, TileCode.fromCode(ch)!, roomOfRow(g)));
     }
 
@@ -225,6 +242,9 @@ class LevelData {
       plats: plats,
       markers: markers,
       zones: zones,
+      patterns: ((j['patterns'] as Map?) ?? const {}).map(
+        (k, v) => MapEntry(k as String, (v as List).cast<Map<String, dynamic>>()),
+      ),
     );
   }
 }

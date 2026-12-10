@@ -22,6 +22,9 @@ abstract final class Phys {
   static const double airX = 105;
   static const double chargeTime = 0.65;
 
+  /// Steering in the air (px/s per second), up to [airX].
+  static const double airAccel = 260;
+
   /// Wall bounce keeps this much sideways speed.
   static const double bounce = 0.5;
 
@@ -38,6 +41,9 @@ class Body {
 
   final PlatDef def;
   final Plat view;
+
+  /// Set for the cells of a pattern platform.
+  PatternGroup? group;
 
   bool solid = true;
 
@@ -67,6 +73,9 @@ class HeroState {
   double charge = 0;
   int facing = 1;
 
+  /// Direction chosen while charging (kept if you let go of it first).
+  int aimDir = 0;
+
   /// Highest point (smallest y) since leaving the ground.
   double apexY = 0;
   Body? on;
@@ -78,6 +87,41 @@ class _Gib {
   final double size;
   final int kind;
   bool resting = false;
+}
+
+/// A pattern platform: a run of digit cells that reacts to how it is used,
+/// following the level's script for that digit. Every rule fires at most
+/// once per attempt, and nothing is random, so the pattern can be learned.
+class PatternGroup {
+  PatternGroup(this.id, this.cells, this.rules, this.seed);
+
+  final String id;
+
+  /// Left to right.
+  final List<Body> cells;
+  final List<Map<String, dynamic>> rules;
+  final int seed;
+
+  final Set<int> fired = {};
+  int landings = 0;
+  final Map<int, double> standing = {};
+
+  /// (seconds left, rule index) waiting for their delay.
+  final List<(double, int)> pending = [];
+
+  /// Drawable segments, kept so the renderer can cache them.
+  final Map<String, Plat> views = {};
+
+  double get left => cells.first.def.x;
+
+  int cellAt(double x) => ((x - left) / LevelData.cell).floor().clamp(0, cells.length - 1);
+
+  void reset() {
+    fired.clear();
+    landings = 0;
+    standing.clear();
+    pending.clear();
+  }
 }
 
 class FlagState {
@@ -100,6 +144,19 @@ class GameWorld {
       bodies.add(Body(d, view));
       if (d.code == TileCode.safe && d.w >= 30 && d.h <= 30) _decorate(d, rng);
     }
+    // Group neighbouring cells of the same digit into pattern platforms.
+    PatternGroup? open;
+    for (final b in bodies) {
+      final id = b.def.group;
+      if (id == null) continue;
+      final prev = open?.cells.last;
+      if (open == null || open.id != id || prev!.def.y != b.def.y || prev.def.x + LevelData.cell != b.def.x) {
+        open = PatternGroup(id, [], level.patterns[id] ?? const [], groups.length * 17 + 3);
+        groups.add(open);
+      }
+      open.cells.add(b);
+      b.group = open;
+    }
     for (final m in level.markers) {
       if (m.kind == MarkerKind.fakeFinish) fakeFlags.add(FlagState(m));
       if (m.kind == MarkerKind.checkpoint) decor.add(Decor(DecorKind.lantern, m.x, m.y));
@@ -113,6 +170,7 @@ class GameWorld {
   final List<Body> bodies = [];
   final List<Decor> decor = [];
   final List<FlagState> fakeFlags = [];
+  final List<PatternGroup> groups = [];
   late final List<Marker> checkpoints;
   final List<Splat> splats = [];
   final List<_Gib> _gibs = [];
@@ -198,6 +256,9 @@ class GameWorld {
         ..state = 0
         ..timer = 0;
     }
+    for (final g in groups) {
+      g.reset();
+    }
     hero
       ..x = spawn.x
       ..y = spawn.y
@@ -257,6 +318,7 @@ class GameWorld {
     }
     _updateGibs(dt);
     _updateTraps(dt);
+    _updatePatterns(dt);
     if (dead) {
       deadFor += dt;
       if (!deathShown && deadFor >= deathFreeze) {
@@ -276,15 +338,22 @@ class GameWorld {
     if (h.grounded) {
       if (dir != 0) h.facing = dir;
       if (holding) {
-        if (!h.charging) onSfx?.call(Sfx.charge);
+        if (!h.charging) {
+          onSfx?.call(Sfx.charge);
+          h.aimDir = dir;
+        }
+        if (dir != 0) h.aimDir = dir;
         h.charging = true;
         h.charge = math.min(1, h.charge + dt / Phys.chargeTime);
         h.vx = 0;
       } else if (h.charging) {
         final v = Phys.minJump + (Phys.maxJump - Phys.minJump) * h.charge;
+        final jumpDir = dir != 0 ? dir : h.aimDir;
+        final from = h.on?.group;
+        if (from != null) _patternEvent(from, 'jump', from.cellAt(h.x));
         h
           ..vy = -v
-          ..vx = dir * Phys.airX
+          ..vx = jumpDir * Phys.airX
           ..charging = false
           ..charge = 0
           ..grounded = false
@@ -294,6 +363,10 @@ class GameWorld {
       } else {
         h.vx = dir * Phys.walk;
       }
+    } else if (dir != 0) {
+      // A little steering in the air.
+      h.facing = dir;
+      h.vx = (h.vx + dir * Phys.airAccel * dt).clamp(-Phys.airX, Phys.airX);
     }
 
     // Gravity.
@@ -306,6 +379,10 @@ class GameWorld {
     if (dead) return;
 
     if (!h.grounded) h.apexY = math.min(h.apexY, h.y);
+    final g = h.grounded ? h.on?.group : null;
+    if (g != null) {
+      _patternTimed(g, g.cellAt(h.x), h.vx.sign.toInt(), dt);
+    }
     _checkBetrayals();
     _checkDeadly();
     if (dead) return;
@@ -445,9 +522,155 @@ class GameWorld {
           _armAbove(b);
         }
         _blame = null;
+      case TileCode.pattern:
+        final g = b.group!;
+        _patternEvent(g, 'land', g.cellAt(h.x));
+        g.landings++;
       default:
         break;
     }
+  }
+
+  // ----------------------------------------------------- pattern platforms
+
+  /// Fires every rule of [g] that matches this event (docs/LEVEL_FORMAT.md).
+  void _patternEvent(PatternGroup g, String when, int cell, {int dir = 0}) {
+    for (var i = 0; i < g.rules.length; i++) {
+      final r = g.rules[i];
+      if (g.fired.contains(i) || r['when'] != when) continue;
+      if (!_ruleMatches(g, r, cell)) continue;
+      if (r['first'] == true && g.landings > 0) continue;
+      final rd = r['dir'] as num?;
+      if (rd != null && rd.toInt() != dir) continue;
+      _fire(g, i);
+    }
+  }
+
+  /// "stand" (for ms on the cells) and "walk" (in dir, for ms) rules.
+  void _patternTimed(PatternGroup g, int cell, int walkDir, double dt) {
+    for (var i = 0; i < g.rules.length; i++) {
+      final r = g.rules[i];
+      final when = r['when'];
+      if (g.fired.contains(i) || (when != 'stand' && when != 'walk')) continue;
+      var ok = _ruleMatches(g, r, cell);
+      if (when == 'walk') {
+        final rd = (r['dir'] as num?)?.toInt();
+        ok = ok && walkDir != 0 && (rd == null || rd == walkDir);
+      }
+      if (!ok) {
+        g.standing[i] = 0;
+        continue;
+      }
+      final t = (g.standing[i] ?? 0) + dt;
+      g.standing[i] = t;
+      if (t * 1000 >= ((r['ms'] as num?) ?? (when == 'walk' ? 150 : 600))) _fire(g, i);
+    }
+  }
+
+  bool _ruleMatches(PatternGroup g, Map<String, dynamic> r, int cell) {
+    final cells = (r['cells'] as List?)?.cast<num>();
+    if (cells != null && !cells.any((c) => c.toInt() == cell)) return false;
+    final after = r['after'] as num?;
+    if (after != null && !g.fired.contains(after.toInt())) return false;
+    return true;
+  }
+
+  void _fire(PatternGroup g, int i) {
+    g.fired.add(i);
+    g.pending.add((((g.rules[i]['delayMs'] as num?) ?? 0) / 1000, i));
+  }
+
+  void _act(PatternGroup g, Map<String, dynamic> r) {
+    final targets = ((r['target'] ?? r['cells']) as List?)?.cast<num>().map((n) => n.toInt()) ??
+        List.generate(g.cells.length, (i) => i);
+    for (final t in targets) {
+      if (t < 0 || t >= g.cells.length) continue;
+      final b = g.cells[t];
+      switch (r['do']) {
+        case 'drop':
+          if (!b.solid) continue;
+          b
+            ..solid = false
+            ..state = 2;
+          b.view.trap = TileCode.fakeConfidence;
+          if (identical(hero.on, b)) _blame = DeathCause.halfGone;
+        case 'spikes':
+          if (b.deadly != null) continue;
+          b
+            ..deadly = DeathCause.delayedTroll
+            ..spikeDelay = 0.01;
+        case 'restore':
+          b
+            ..solid = true
+            ..state = 0
+            ..deadly = null
+            ..spikeDelay = -1;
+          b.view
+            ..trap = TileCode.pattern
+            ..crumble = 0
+            ..spikes = 0;
+      }
+    }
+    if (r['do'] == 'drop') onSfx?.call(Sfx.crumble);
+    _discover(TileCode.pattern);
+  }
+
+  void _updatePatterns(double dt) {
+    for (final g in groups) {
+      if (g.pending.isEmpty) continue;
+      final due = <int>[];
+      for (var k = g.pending.length - 1; k >= 0; k--) {
+        final (left, i) = g.pending[k];
+        if (left - dt <= 0) {
+          due.add(i);
+          g.pending.removeAt(k);
+        } else {
+          g.pending[k] = (left - dt, i);
+        }
+      }
+      for (final i in due.reversed) {
+        _act(g, g.rules[i]);
+      }
+    }
+  }
+
+  /// Everything to draw for the platforms (pattern platforms are drawn as
+  /// whole segments, not cell by cell).
+  List<Plat> platViews() {
+    final out = <Plat>[];
+    for (final b in bodies) {
+      if (b.group != null) continue;
+      if (!b.solid && b.view.crumble >= 1 && b.code != TileCode.halfGone) continue;
+      out.add(b.view);
+    }
+    for (final g in groups) {
+      final n = g.cells.length;
+      var i = 0;
+      while (i < n) {
+        final c = g.cells[i];
+        if (!c.solid) {
+          if (c.view.crumble < 1) out.add(c.view);
+          i++;
+          continue;
+        }
+        final sp = c.view.spikes, bl = c.view.bloody;
+        var j = i;
+        while (j + 1 < n && g.cells[j + 1].solid && g.cells[j + 1].view.spikes == sp && g.cells[j + 1].view.bloody == bl) {
+          j++;
+        }
+        final d = c.def;
+        final p = g.views.putIfAbsent(
+          '$i-$j-$sp-$bl',
+          () => Plat(d.x, d.y, (j - i + 1) * LevelData.cell, d.h, trap: TileCode.pattern, seed: g.seed + i),
+        );
+        p
+          ..spikes = sp
+          ..bloody = bl;
+        out.add(p);
+        i = j + 1;
+      }
+    }
+    return out;
   }
 
   /// Delayed Troll: spikes pop up on the nearest ledge above.

@@ -22,7 +22,10 @@ enum TileCode {
   gravity('G'),
 
   /// Not a platform: a finish flag that lies.
-  fakeFinish('F');
+  fakeFinish('F'),
+
+  /// A pattern platform: digits 1-9 in a grid, scripted per level.
+  pattern('1');
 
   const TileCode(this.code);
 
@@ -30,6 +33,7 @@ enum TileCode {
   final String code;
 
   static TileCode? fromCode(String code) {
+    if ('123456789'.contains(code) && code.length == 1) return pattern;
     for (final t in values) {
       if (t.code == code) return t;
     }

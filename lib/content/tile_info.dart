@@ -36,5 +36,11 @@ const Map<TileCode, TileInfo> tileInfo = {
   TileCode.delayedTroll: TileInfo(name: 'The Delayed Troll', description: 'Landing here arms spikes on the ledge above.', color: 0xFF38B764, symbol: 'D'),
   TileCode.spikes: TileInfo(name: 'Spikes', description: 'Pointy side up. Do not land.', color: 0xFFD0D0E0, symbol: '^'),
   TileCode.gravity: TileInfo(name: 'Gravity Issues', description: 'Gravity is weaker here. You jump much higher.', color: 0xFF5D275D, symbol: 'G'),
+  TileCode.pattern: TileInfo(
+    name: 'The Long Game',
+    description: 'Looks normal. Reacts to how you use it. Remember what it did.',
+    color: 0xFFB08AFF,
+    symbol: '?',
+  ),
   TileCode.fakeFinish: TileInfo(name: 'Fake Finish', description: 'Looks like the end. It is not.', color: 0xFFF4F4F4, symbol: 'F'),
 };

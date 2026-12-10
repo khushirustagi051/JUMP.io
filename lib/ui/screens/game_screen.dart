@@ -59,11 +59,11 @@ class _GameScreenState extends State<GameScreen> {
             GameOverlays.death: (_, g) => DeathOverlay(game: g),
             GameOverlays.pause: (ctx, g) => PauseOverlay(game: g, onQuit: () => Navigator.of(ctx).pop()),
             GameOverlays.levelComplete: (ctx, g) => LevelCompleteOverlay(
-                  game: g,
-                  levelIndex: widget.level.index,
-                  onMenu: () => Navigator.of(ctx).pop(),
-                  onNext: _nextLevel(ctx),
-                ),
+              game: g,
+              levelIndex: widget.level.index,
+              onMenu: () => Navigator.of(ctx).pop(),
+              onNext: _nextLevel(ctx),
+            ),
           },
         ),
       ),
@@ -73,8 +73,8 @@ class _GameScreenState extends State<GameScreen> {
   VoidCallback? _nextLevel(BuildContext ctx) {
     final i = widget.level.index + 1;
     if (i >= levelCatalog.length) return null;
-    return () => Navigator.of(ctx).pushReplacement(
-          PageRouteBuilder<void>(pageBuilder: (_, _, _) => GameScreen(level: levelCatalog[i])),
-        );
+    return () =>
+        Navigator.of(ctx)
+            .pushReplacement(PageRouteBuilder<void>(pageBuilder: (_, _, _) => GameScreen(level: levelCatalog[i])));
   }
 }

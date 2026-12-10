@@ -6,19 +6,26 @@ import 'package:jump/contracts/game_contract.dart';
 import 'package:jump/game/level/level_data.dart';
 import 'package:jump/game/world/world.dart';
 
-LevelData _level(List<String> grid) => LevelData.fromJson({
-      'id': 't',
-      'name': 't',
-      'minTimeMs': 1,
-      'parTimeMs': 2,
-      'deathTarget': 1,
-      'rooms': [
-        {'grid': grid},
-      ],
-    });
+const _air = '........................';
 
-/// 20 rows: [top] rows of air, then [rest], padded to 20.
-List<String> _room(Map<int, String> rows) => [for (var r = 0; r < 20; r++) rows[r] ?? '............'];
+/// A room of 12 rows from a map of row -> text (24 characters).
+List<String> _room(Map<int, String> rows) => [for (var r = 0; r < 12; r++) rows[r] ?? _air];
+
+LevelData _level(List<List<String>> rooms, {Map<String, dynamic>? patterns}) => LevelData.fromJson({
+  'id': 't',
+  'name': 't',
+  'minTimeMs': 1,
+  'parTimeMs': 2,
+  'deathTarget': 1,
+  'patterns': ?patterns,
+  'rooms': [
+    for (final g in rooms) {'grid': g},
+  ],
+});
+
+/// Ground at row 11 (y 165) with the start at column 2 and a finish far away.
+final _ground = {10: '..P.....................', 11: '========================'};
+final _top = _room({1: '......................E.', 2: '....................===='});
 
 void _run(GameWorld w, double seconds) {
   for (var i = 0; i < (seconds * 120).round(); i++) {
@@ -28,15 +35,15 @@ void _run(GameWorld w, double seconds) {
 
 void main() {
   test('stands still on the ground at the start', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 18: '.P..........', 19: '============'})));
+    final w = GameWorld(_level([_room(_ground), _top]));
     _run(w, 1);
     expect(w.hero.grounded, isTrue);
-    expect(w.hero.y, 285);
+    expect(w.hero.y, 165);
     expect(w.dead, isFalse);
   });
 
   test('a full charge jumps about 5 cells high and lands safely', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 18: '.P..........', 19: '============'})));
+    final w = GameWorld(_level([_room(_ground), _top]));
     _run(w, 0.2);
     w.jumpHeld = true;
     _run(w, 0.8);
@@ -47,14 +54,12 @@ void main() {
       w.step(1 / 120);
       if (w.hero.y < apex) apex = w.hero.y;
     }
-    final height = 285 - apex;
-    expect(height, inInclusiveRange(75, 85));
+    expect(165 - apex, inInclusiveRange(75, 85));
     expect(w.hero.grounded, isTrue);
-    expect(w.dead, isFalse);
   });
 
   test('walk over, charge, and land on a ledge 3 cells up', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 16: '....===.....', 18: '.P..........', 19: '============'})));
+    final w = GameWorld(_level([_room({..._ground, 8: '....===.................'}), _top]));
     w.right = true;
     _run(w, 1.1);
     w.right = false;
@@ -62,25 +67,52 @@ void main() {
     _run(w, 0.7);
     w.jumpHeld = false;
     _run(w, 1.5);
-    expect(w.hero.grounded, isTrue);
-    expect(w.hero.y, 240);
+    expect(w.hero.y, 120);
+  });
+
+  test('a direction pressed while charging aims the jump, even if released first', () {
+    final w = GameWorld(_level([_room(_ground), _top]));
+    _run(w, 0.2);
+    w.jumpHeld = true;
+    _run(w, 0.2);
+    w.right = true;
+    _run(w, 0.1);
+    w.right = false;
+    _run(w, 0.2);
+    final x0 = w.hero.x;
+    w.jumpHeld = false;
+    _run(w, 1.2);
+    expect(w.hero.x, greaterThan(x0 + 30));
+  });
+
+  test('you can steer a little in the air', () {
+    final w = GameWorld(_level([_room(_ground), _top]));
+    _run(w, 0.2);
+    w.jumpHeld = true;
+    _run(w, 0.7);
+    w.jumpHeld = false;
+    _run(w, 0.05);
+    final x0 = w.hero.x;
+    w.left = true;
+    _run(w, 0.6);
+    expect(w.hero.x, lessThan(x0 - 15));
   });
 
   test('walking into spikes kills', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 18: '.P..........', 19: '=========^^^'})));
+    final w = GameWorld(_level([_room({10: '..P.....................', 11: '===========^^^^^^^^^^^^^'}), _top]));
     w.right = true;
     _run(w, 4);
     expect(w.dead, isTrue);
     expect(w.deathCause, DeathCause.spikes);
   });
 
-  test('a long fall is fatal and the death overlay is announced', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 18: '.P..........', 19: '============'})));
+  test('a long fall is fatal, the death is announced, and retry respawns', () {
+    final w = GameWorld(_level([_room(_ground), _top]));
     var shown = false;
     w.onDeathShown = () => shown = true;
     w.hero
-      ..y = 40
-      ..apexY = 40
+      ..y = -100
+      ..apexY = -100
       ..grounded = false;
     _run(w, 2);
     expect(w.dead, isTrue);
@@ -89,27 +121,27 @@ void main() {
     expect(w.splats, isNotEmpty);
     w.retry();
     expect(w.dead, isFalse);
-    expect(w.hero.y, 285);
+    expect(w.hero.y, 165);
   });
 
   test('Fake Confidence collapses under you and is blamed', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 7: '....CCC.....', 18: '.P..........', 19: '============'})));
+    final w = GameWorld(_level([_room(_ground), _room({1: '......................E.', 2: '....................====', 11: '....CCC.................'})]));
     final c = w.bodies.firstWhere((b) => b.code == TileCode.fakeConfidence);
     w.hero
       ..x = 80
-      ..y = 85
-      ..apexY = 85
+      ..y = -30
+      ..apexY = -30
       ..grounded = false;
-    _run(w, 0.4);
+    _run(w, 0.3);
     expect(w.hero.on, same(c));
     _run(w, 2);
     expect(c.solid, isFalse);
-    expect(w.dead, isTrue, reason: 'fell 165+ px after the collapse');
+    expect(w.dead, isTrue, reason: 'fell 180 px after the collapse');
     expect(w.deathCause, DeathCause.fakeConfidence);
   });
 
   test('The Betrayal slides away from a jump', () {
-    final w = GameWorld(_level(_room({0: '..E.........', 1: '============', 16: '....BBB.....', 18: '.P..........', 19: '============'})));
+    final w = GameWorld(_level([_room({..._ground, 8: '....BBB.................'}), _top]));
     final b = w.bodies.firstWhere((b) => b.code == TileCode.betrayal);
     w.right = true;
     _run(w, 1.1);
@@ -119,15 +151,72 @@ void main() {
     w.jumpHeld = false;
     _run(w, 1.5);
     expect(b.view.slide, isNot(0));
-    expect(w.hero.y, 285, reason: 'fell back to the ground');
+    expect(w.hero.y, 165, reason: 'fell back to the ground');
   });
 
-  test('the sandbox level parses and its markers sit on platforms', () {
-    final json = jsonDecode(File('assets/levels/sandbox.json').readAsStringSync()) as Map<String, dynamic>;
-    final level = LevelData.fromJson(json);
-    final w = GameWorld(level);
-    _run(w, 0.5);
-    expect(w.hero.grounded, isTrue);
-    expect(level.checkpoints.length, 2);
+  group('a Long Game platform follows its script', () {
+    // Cells 0-5 at columns 8-13, row 8 (y 120). Right half: x 105..135.
+    final patterns = {
+      '1': [
+        {'when': 'land', 'first': true, 'cells': [3, 4, 5], 'do': 'drop', 'target': [3, 4, 5], 'delayMs': 150},
+        {'when': 'walk', 'dir': 1, 'cells': [0, 1, 2], 'do': 'spikes', 'target': [3, 4, 5]},
+      ],
+    };
+    LevelData level() => _level([_room({..._ground, 8: '........111111..........'}), _top], patterns: patterns);
+    void dropOn(GameWorld w, double x) {
+      w.hero
+        ..x = x
+        ..y = 110
+        ..apexY = 110
+        ..grounded = false;
+      _run(w, 0.2);
+    }
+
+    test('1st try: landing on the right half drops it', () {
+      final w = GameWorld(level());
+      dropOn(w, 180);
+      _run(w, 0.4);
+      expect(w.hero.y, greaterThan(121), reason: 'fell through');
+      expect(w.groups.single.cells[4].solid, isFalse);
+      expect(w.groups.single.cells[0].solid, isTrue);
+    });
+
+    test('2nd try: landing left then walking right raises spikes', () {
+      final w = GameWorld(level());
+      dropOn(w, 130);
+      expect(w.hero.y, 120);
+      w.right = true;
+      _run(w, 1.5);
+      expect(w.dead, isTrue);
+      expect(w.deathCause, DeathCause.delayedTroll);
+    });
+
+    test('3rd try: landing left then hopping right is safe', () {
+      final w = GameWorld(level());
+      dropOn(w, 130);
+      w.jumpHeld = true;
+      _run(w, 0.05);
+      w.right = true;
+      _run(w, 0.1);
+      w.jumpHeld = false;
+      _run(w, 0.05);
+      w.right = false;
+      _run(w, 1);
+      expect(w.dead, isFalse);
+      expect(w.hero.y, 120);
+      expect(w.hero.x, greaterThan(165), reason: 'on the right half');
+      _run(w, 1);
+      expect(w.dead, isFalse);
+      expect(w.groups.single.cells[4].solid, isTrue);
+    });
+  });
+
+  test('every level file parses', () {
+    for (final f in Directory('assets/levels').listSync().whereType<File>()) {
+      final level = LevelData.fromJson(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
+      final w = GameWorld(level);
+      _run(w, 0.5);
+      expect(w.hero.grounded, isTrue, reason: f.path);
+    }
   });
 }

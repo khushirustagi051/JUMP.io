@@ -22,42 +22,53 @@ class Hud extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const SkullIcon(),
-            const SizedBox(width: 10),
-            ValueListenableBuilder(valueListenable: game.deaths, builder: (_, d, _) => PxText('$d', 14)),
-            const Spacer(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const SkullIcon(),
+                const SizedBox(width: 10),
+                ValueListenableBuilder(valueListenable: game.deaths, builder: (_, d, _) => PxText('$d', 14)),
+                const Spacer(),
+                ValueListenableBuilder(
+                  valueListenable: game.heightM,
+                  builder: (_, h, _) => PxText('$h M', 14, color: Ui.gold),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  onTap: game.pauseGame,
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Ui.white, width: 2),
+                      color: const Color(0x66000000),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(width: 4, height: 12, color: Ui.white),
+                        const SizedBox(width: 5),
+                        Container(width: 4, height: 12, color: Ui.white),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             ValueListenableBuilder(
-              valueListenable: game.heightM,
-              builder: (_, h, _) => PxText('$h M', 14, color: Ui.gold),
+              valueListenable: game.zoneName,
+              builder: (_, z, _) => PxText(z, 8, color: Ui.dim, align: TextAlign.center),
             ),
-            const Spacer(),
-            GestureDetector(
-              onTap: game.pauseGame,
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(border: Border.all(color: Ui.white, width: 2), color: const Color(0x66000000)),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Container(width: 4, height: 12, color: Ui.white),
-                  const SizedBox(width: 5),
-                  Container(width: 4, height: 12, color: Ui.white),
-                ]),
-              ),
+            const SizedBox(height: 6),
+            ValueListenableBuilder(
+              valueListenable: game.elapsedMs,
+              builder: (_, ms, _) => PxText(formatTime(ms), 7, color: Ui.dim, align: TextAlign.center),
             ),
-          ]),
-          const SizedBox(height: 12),
-          ValueListenableBuilder(
-            valueListenable: game.zoneName,
-            builder: (_, z, _) => PxText(z, 8, color: Ui.dim, align: TextAlign.center),
-          ),
-          const SizedBox(height: 6),
-          ValueListenableBuilder(
-            valueListenable: game.elapsedMs,
-            builder: (_, ms, _) => PxText(formatTime(ms), 7, color: Ui.dim, align: TextAlign.center),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -71,29 +82,32 @@ class Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    final small = (w * 0.17).clamp(54.0, 84.0);
-    final big = (w * 0.24).clamp(72.0, 110.0);
+    final h = MediaQuery.sizeOf(context).height;
+    final small = (h * 0.21).clamp(60.0, 92.0);
+    final big = (h * 0.29).clamp(80.0, 124.0);
     return Align(
       alignment: Alignment.bottomCenter,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            _Pad(label: '<', size: small, onChange: game.setLeft),
-            const SizedBox(width: 12),
-            _Pad(label: '>', size: small, onChange: game.setRight),
-            const Spacer(),
-            ValueListenableBuilder(
-              valueListenable: game.charging,
-              builder: (_, held, _) => _Pad(
-                label: held ? 'HOLD' : 'JUMP',
-                size: big,
-                held: held,
-                onChange: (down) => down ? game.jumpPress() : game.jumpRelease(),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _Pad(label: '<', size: small, onChange: game.setLeft),
+              const SizedBox(width: 12),
+              _Pad(label: '>', size: small, onChange: game.setRight),
+              const Spacer(),
+              ValueListenableBuilder(
+                valueListenable: game.charging,
+                builder: (_, held, _) => _Pad(
+                  label: held ? 'HOLD' : 'JUMP',
+                  size: big,
+                  held: held,
+                  onChange: (down) => down ? game.jumpPress() : game.jumpRelease(),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
@@ -187,34 +201,39 @@ class _DeathOverlayState extends State<DeathOverlay> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _retry,
-      child: Stack(fit: StackFit.expand, children: [
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xDD07060F), Color(0x8807060F), Color(0x0007060F)],
-              stops: [0.0, 0.36, 0.55],
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xDD07060F), Color(0x8807060F), Color(0x0007060F)],
+                stops: [0.0, 0.36, 0.55],
+              ),
             ),
           ),
-        ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(children: [
-              const SizedBox(height: 90),
-              const PxText('SPLAT.', 34, color: Ui.blood, align: TextAlign.center, height: 1),
-              const SizedBox(height: 26),
-              PxText(_message.toUpperCase(), 12, align: TextAlign.center, height: 1.7),
-              const SizedBox(height: 22),
-              PxText(detail, 8, color: Ui.dim, align: TextAlign.center),
-              const Spacer(),
-              const PxText('TAP TO TRY AGAIN', 12, color: Ui.gold, align: TextAlign.center),
-              const SizedBox(height: 70),
-            ]),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  const SizedBox(height: 40),
+                  const PxText('SPLAT.', 34, color: Ui.blood, align: TextAlign.center, height: 1),
+                  const SizedBox(height: 22),
+                  PxText(_message.toUpperCase(), 12, align: TextAlign.center, height: 1.7),
+                  const SizedBox(height: 16),
+                  PxText(detail, 8, color: Ui.dim, align: TextAlign.center),
+                  const Spacer(),
+                  const PxText('TAP TO TRY AGAIN', 12, color: Ui.gold, align: TextAlign.center),
+                  const SizedBox(height: 28),
+                ],
+              ),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -252,19 +271,33 @@ class _PauseOverlayState extends State<PauseOverlay> {
     return Container(
       color: const Color(0xCC07060F),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const PxText('PAUSED', 24, color: Ui.gold, align: TextAlign.center),
-            const SizedBox(height: 40),
-            PxButton('RESUME', primary: true, onTap: g.resumeGame),
-            const SizedBox(height: 14),
-            PxButton('RESTART LEVEL', onTap: g.restartLevel),
-            const SizedBox(height: 14),
-            PxButton(_sound ? 'SOUND: ON' : 'SOUND: OFF', onTap: _toggleSound),
-            const SizedBox(height: 14),
-            PxButton('QUIT', onTap: widget.onQuit),
-          ]),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const PxText('PAUSED', 24, color: Ui.gold, align: TextAlign.center),
+                const SizedBox(height: 28),
+                Row(
+                  children: [
+                    Expanded(child: PxButton('RESUME', primary: true, onTap: g.resumeGame)),
+                    const SizedBox(width: 14),
+                    Expanded(child: PxButton('RESTART', onTap: g.restartLevel)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: PxButton(_sound ? 'SOUND: ON' : 'SOUND: OFF', onTap: _toggleSound)),
+                    const SizedBox(width: 14),
+                    Expanded(child: PxButton('QUIT', onTap: widget.onQuit)),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -323,38 +356,59 @@ class _LevelCompleteOverlayState extends State<LevelCompleteOverlay> {
       color: const Color(0xCC07060F),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 36),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const PxText('LEVEL', 26, color: Ui.gold, align: TextAlign.center),
-            const PxText('COMPLETE', 26, color: Ui.gold, align: TextAlign.center),
-            const SizedBox(height: 10),
-            const PxText('(FOR REAL THIS TIME)', 8, color: Ui.dim, align: TextAlign.center),
-            const SizedBox(height: 30),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (var i = 0; i < 3; i++)
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: i < stars ? Ui.gold : Ui.locked,
-                    border: Border.all(color: Ui.ink, width: 3),
-                  ),
+          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const PxText('LEVEL', 26, color: Ui.gold, align: TextAlign.center),
+                    const PxText('COMPLETE', 26, color: Ui.gold, align: TextAlign.center),
+                    const SizedBox(height: 10),
+                    const PxText('(FOR REAL THIS TIME)', 8, color: Ui.dim, align: TextAlign.center),
+                    const SizedBox(height: 22),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < 3; i++)
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 6),
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: i < stars ? Ui.gold : Ui.locked,
+                              border: Border.all(color: Ui.ink, width: 3),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    PxText('TIME    ${formatTime(r.timeMs)}', 11, align: TextAlign.center),
+                    const SizedBox(height: 12),
+                    PxText('DEATHS  ${r.deaths}', 11, align: TextAlign.center),
+                  ],
                 ),
-            ]),
-            const SizedBox(height: 30),
-            PxText('TIME    ${formatTime(r.timeMs)}', 11, align: TextAlign.center),
-            const SizedBox(height: 12),
-            PxText('DEATHS  ${r.deaths}', 11, align: TextAlign.center),
-            const SizedBox(height: 40),
-            if (widget.onNext != null && _nextBuilt) ...[
-              PxButton('NEXT LEVEL', primary: true, onTap: widget.onNext!),
-              const SizedBox(height: 14),
+              ),
+              const SizedBox(width: 36),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.onNext != null && _nextBuilt) ...[
+                      PxButton('NEXT LEVEL', primary: true, onTap: widget.onNext!),
+                      const SizedBox(height: 14),
+                    ],
+                    PxButton('PLAY AGAIN', onTap: g.restartLevel),
+                    const SizedBox(height: 14),
+                    PxButton('MENU', onTap: widget.onMenu),
+                  ],
+                ),
+              ),
             ],
-            PxButton('PLAY AGAIN', onTap: g.restartLevel),
-            const SizedBox(height: 14),
-            PxButton('MENU', onTap: widget.onMenu),
-          ]),
+          ),
         ),
       ),
     );

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jump/game/level/level_data.dart';
 
 const _biomes = {'meadow', 'ruins', 'depths'};
-const _solid = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^'};
+const _solid = {'=', '#', 'B', 'H', 'C', 'R', 'I', 'D', '^', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
 void main() {
   final dir = Directory('assets/levels');
@@ -38,7 +38,7 @@ void main() {
         expect(level['rooms'] as List, isNotEmpty);
       });
 
-      test('every room is 20 rows of 12 known characters', () {
+      test('every room is ${LevelData.rows} rows of ${LevelData.cols} known characters', () {
         final rooms = (level['rooms'] as List).cast<Map>();
         for (var i = 0; i < rooms.length; i++) {
           final biome = rooms[i]['biome'] ?? level['biome'] ?? 'meadow';

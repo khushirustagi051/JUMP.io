@@ -91,7 +91,9 @@ class SideScene {
     this.gravityZones = const [],
     this.fakeFinish,
     this.flags = const [],
+    this.camX = 0,
     this.camY = 0,
+    this.walls = false,
   });
 
   final Biome biome;
@@ -120,4 +122,11 @@ class SideScene {
   /// World y at the top of the screen. Everything except the backdrop,
   /// particles, banner and vignette scrolls by this.
   final double camY;
+
+  /// World x at the left of the screen (negative when the screen is wider
+  /// than the room).
+  final double camX;
+
+  /// Draw rock walls outside the room's left and right edges.
+  final bool walls;
 }

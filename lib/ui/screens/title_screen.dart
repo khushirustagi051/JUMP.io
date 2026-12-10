@@ -29,22 +29,27 @@ class _TitleScreenState extends State<TitleScreen> {
           GameAudio.play(Sfx.uiTap);
           Navigator.of(context).push(fadeRoute(const LevelSelectScreen()));
         },
-        child: Stack(fit: StackFit.expand, children: [
-          const LiveScene(build: MenuScenes.title),
-          SafeArea(
-            child: Column(children: [
-              const SizedBox(height: 70),
-              const PxText('JUMP', 66, color: Ui.gold, align: TextAlign.center, height: 1),
-              const SizedBox(height: 16),
-              const PxText('JUST UNO MORE JUMP', 11, align: TextAlign.center),
-              const Spacer(),
-              const _Blink(child: PxText('TAP TO BEGIN', 14, align: TextAlign.center)),
-              const SizedBox(height: 22),
-              const PxText('APP-O-THON 2026', 8, color: Ui.dim, align: TextAlign.center),
-              SizedBox(height: MediaQuery.sizeOf(context).height * 0.2),
-            ]),
-          ),
-        ]),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const LiveScene(build: MenuScenes.title),
+            SafeArea(
+              child: Column(
+                children: [
+                  const SizedBox(height: 28),
+                  const PxText('JUMP', 60, color: Ui.gold, align: TextAlign.center, height: 1),
+                  const SizedBox(height: 16),
+                  const PxText('JUST UNO MORE JUMP', 11, align: TextAlign.center),
+                  const Spacer(),
+                  const _Blink(child: PxText('TAP TO BEGIN', 14, align: TextAlign.center)),
+                  const SizedBox(height: 22),
+                  const PxText('APP-O-THON 2026', 8, color: Ui.dim, align: TextAlign.center),
+                  SizedBox(height: MediaQuery.sizeOf(context).height * 0.08),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -70,16 +75,16 @@ class _BlinkState extends State<_Blink> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (_, child) => Opacity(opacity: _c.value < 0.65 ? 1 : 0, child: child),
-        child: widget.child,
-      );
+    animation: _c,
+    builder: (_, child) => Opacity(opacity: _c.value < 0.65 ? 1 : 0, child: child),
+    child: widget.child,
+  );
 }
 
 /// A short fade between screens.
 Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 220),
-      reverseTransitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-    );
+  transitionDuration: const Duration(milliseconds: 220),
+  reverseTransitionDuration: const Duration(milliseconds: 180),
+  pageBuilder: (_, _, _) => page,
+  transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+);

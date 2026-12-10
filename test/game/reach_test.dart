@@ -1,4 +1,4 @@
-// Verifies the jump-reach table in docs/LEVEL_FORMAT.md.
+// Verifies the jump-reach table in docs/LEVEL_FORMAT.md (without steering).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jump/game/level/level_data.dart';
 import 'package:jump/game/world/world.dart';
@@ -6,17 +6,15 @@ import 'package:jump/game/world/world.dart';
 /// Can the hero get from a ledge onto one [up] rows higher, [gap] empty cells
 /// to the right? Tries every charge level.
 bool reachable(int up, int gap) {
-  final rows = List.filled(20, '............');
-  rows[19] = '===.........';
-  rows[18] = 'P...........';
-  final target = 19 - up;
+  final rows = List.filled(12, '........................');
+  rows[11] = '===.....................';
+  rows[10] = 'P.......................';
+  final target = 11 - up;
   final row = rows[target].split('');
-  for (var c = 3 + gap; c < 12; c++) {
+  for (var c = 3 + gap; c < 3 + gap + 4; c++) {
     row[c] = '=';
   }
   rows[target] = row.join();
-  rows[0] = '...........E';
-  rows[1] = '..........==';
   final level = LevelData.fromJson({
     'id': 't',
     'name': 't',
@@ -25,6 +23,14 @@ bool reachable(int up, int gap) {
     'deathTarget': 1,
     'rooms': [
       {'grid': rows},
+      {
+        'grid': [
+          for (var r = 0; r < 12; r++)
+            r == 1
+                ? '......................E.'
+                : (r == 2 ? '....................====' : '........................'),
+        ],
+      },
     ],
   });
   for (var charge = 0.0; charge <= 1.0001; charge += 0.02) {

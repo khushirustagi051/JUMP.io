@@ -162,8 +162,8 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     _progress.value = ((level.start.y - h.y) / (level.start.y - level.finish.y)).clamp(0.0, 1.0);
     _charging.value = h.charging;
 
-    // Camera: frame the room the hero is in, Jump King style, with a quick ease.
-    final viewH = SideRenderer.heightFor(size.toSize());
+    // Camera: frame the room the hero is in, one screen at a time, with a quick ease.
+    final (_, viewH) = SideRenderer.viewFor(size.toSize());
     final room = level.roomAt(h.y - Phys.height / 2);
     final target = LevelData.roomTop(room) - (viewH - LevelData.roomHeight) / 2;
     if (_camSnap) {
@@ -181,16 +181,11 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
     super.render(canvas);
     if (!_loaded) return;
     final screen = size.toSize();
-    final viewH = SideRenderer.heightFor(screen);
+    final (viewW, viewH) = SideRenderer.viewFor(screen);
     final top = _camY - 50, bottom = _camY + viewH + 50;
     bool visible(double y, double h) => y + h > top && y < bottom;
 
-    final plats = <Plat>[];
-    for (final b in sim.bodies) {
-      if (!visible(b.top, b.def.h + 40)) continue;
-      if (!b.solid && b.view.crumble >= 1 && b.code != TileCode.halfGone) continue;
-      plats.add(b.view);
-    }
+    final plats = [for (final p in sim.platViews()) if (visible(p.y, p.h + 40)) p];
     final midY = _camY + viewH / 2;
     final room = level.roomAt(midY);
     final scene = SideScene(
@@ -198,6 +193,8 @@ class JumpGame extends FlameGame with KeyboardEvents implements JumpGameApi {
       seed: room * 13 + 5,
       time: sim.time,
       camY: _camY,
+      camX: -(viewW - LevelData.width) / 2,
+      walls: true,
       plats: plats,
       decor: [for (final d in sim.decor) if (visible(d.y - 30, 30)) d],
       splats: sim.splats,

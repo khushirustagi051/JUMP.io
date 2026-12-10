@@ -15,7 +15,8 @@ bool _standable(Body b) =>
     b.code == TileCode.wall ||
     b.code == TileCode.invisible ||
     b.code == TileCode.delayedTroll ||
-    b.code == TileCode.halfGone;
+    b.code == TileCode.halfGone ||
+    b.code == TileCode.pattern;
 
 /// Row label for messages, e.g. "room 1 row 7 cols 8-10".
 String describe(Body b) {

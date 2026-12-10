@@ -10,8 +10,8 @@ import '../game/side/side_renderer.dart';
 class LiveScene extends StatefulWidget {
   const LiveScene({super.key, required this.build});
 
-  /// Builds the scene for a moment in time (seconds).
-  final SideScene Function(double time, int viewHeight) build;
+  /// Builds the scene for a moment in time (seconds) and a low-res view size.
+  final SideScene Function(double time, int w, int h) build;
 
   @override
   State<LiveScene> createState() => _LiveSceneState();
@@ -29,8 +29,7 @@ class _LiveSceneState extends State<LiveScene> with SingleTickerProviderStateMix
     _ticker = createTicker((d) {
       final t = d.inMilliseconds / 1000;
       if (t - _time.value >= 1 / 30) _time.value = t;
-    })
-      ..start();
+    })..start();
   }
 
   @override
@@ -42,70 +41,85 @@ class _LiveSceneState extends State<LiveScene> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: Size.infinite,
-        painter: _Painter(_renderer, _time, widget.build),
-      );
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.infinite, painter: _Painter(_renderer, _time, widget.build));
 }
 
 class _Painter extends CustomPainter {
   _Painter(this.renderer, this.time, this.scene) : super(repaint: time);
   final SideRenderer renderer;
   final ValueNotifier<double> time;
-  final SideScene Function(double, int) scene;
+  final SideScene Function(double, int, int) scene;
 
   @override
-  void paint(Canvas canvas, Size size) => renderer.render(canvas, size, scene(time.value, SideRenderer.heightFor(size)));
+  void paint(Canvas canvas, Size size) {
+    final (w, h) = SideRenderer.viewFor(size);
+    renderer.render(canvas, size, scene(time.value, w, h));
+  }
 
   @override
   bool shouldRepaint(covariant _Painter old) => false;
 }
 
-/// Backdrop scenes for the menus. Bottom-anchored so the ground sits at the
-/// bottom of any screen.
+/// Backdrop scenes for the menus, laid out for the view size.
 abstract final class MenuScenes {
-  static final _titlePlats = [Plat(-4, 318, 112, 90, seed: 51), Plat(128, 362, 60, 50, seed: 52)];
-  static final _ruinsPlats = [
-    Plat(-4, 344, 188, 96, seed: 11),
-    Plat(12, 308, 42, 12, seed: 12),
-    Plat(96, 268, 40, 10, trap: TileCode.betrayal, seed: 13),
-    Plat(22, 214, 52, 12, seed: 14),
-    Plat(108, 160, 48, 12, seed: 15),
-  ];
-  static final _spin = Plat(36, 108, 38, 5, trap: TileCode.spinCycle, seed: 16);
+  static final Map<String, List<Plat>> _plats = {};
+  static final Map<String, List<Decor>> _decor = {};
 
-  static SideScene title(double t, int h) {
-    return SideScene(
-      biome: Biome.meadow,
-      seed: 5,
-      time: t,
-      camY: 390.0 - h,
-      plats: _titlePlats,
-      decor: const [
-        Decor(DecorKind.sign, 18, 318),
-        Decor(DecorKind.flowers, 44, 318, seed: 4),
-        Decor(DecorKind.flowers, 70, 318, seed: 5),
-        Decor(DecorKind.bush, 96, 318),
+  static SideScene title(double t, int w, int h) {
+    final key = 'title|$w|$h';
+    final g = h - 26.0;
+    final plats = _plats.putIfAbsent(
+      key,
+      () => [
+        Plat(-4, g, w + 8.0, 40, seed: 51),
+        Plat((w * 0.08).roundToDouble(), g - 52, 46, 10, seed: 52),
+        Plat((w * 0.78).roundToDouble(), g - 70, 52, 10, seed: 53),
+        Plat((w * 0.62).roundToDouble(), g - 128, 38, 10, seed: 54),
       ],
-      hero: HeroView(86, 318),
     );
+    final decor = _decor.putIfAbsent(
+      key,
+      () => [
+        Decor(DecorKind.sign, w * 0.2, g),
+        Decor(DecorKind.flowers, w * 0.3, g, seed: 4),
+        Decor(DecorKind.flowers, w * 0.7, g, seed: 5),
+        Decor(DecorKind.bush, w * 0.86, g),
+        Decor(DecorKind.mushroom, w * 0.08 + 30, g - 52),
+      ],
+    );
+    return SideScene(biome: Biome.meadow, seed: 5, time: t, plats: plats, decor: decor, hero: HeroView(w * 0.42, g));
   }
 
-  static SideScene ruins(double t, int h) {
-    _spin.spin = 0.32 + t * 0.4;
-    return SideScene(
-      biome: Biome.ruins,
-      seed: 7,
-      time: t,
-      camY: 390.0 - h,
-      plats: [..._ruinsPlats, _spin],
-      decor: const [
-        Decor(DecorKind.lantern, 22, 308),
-        Decor(DecorKind.banner, 52, 226),
-        Decor(DecorKind.lantern, 148, 160),
-        Decor(DecorKind.skull, 150, 344),
-        Decor(DecorKind.grave, 30, 344),
+  static final _spin = Plat(0, 0, 38, 5, trap: TileCode.spinCycle, seed: 16);
+
+  static SideScene ruins(double t, int w, int h) {
+    final key = 'ruins|$w|$h';
+    final g = h - 24.0;
+    final plats = _plats.putIfAbsent(
+      key,
+      () => [
+        Plat(-4, g, w + 8.0, 40, seed: 11),
+        Plat((w * 0.06).roundToDouble(), g - 40, 48, 12, seed: 12),
+        Plat((w * 0.32).roundToDouble(), g - 78, 40, 10, trap: TileCode.betrayal, seed: 13),
+        Plat((w * 0.7).roundToDouble(), g - 56, 52, 12, seed: 14),
+        Plat((w * 0.84).roundToDouble(), g - 118, 48, 12, seed: 15),
       ],
     );
+    _spin
+      ..x = (w * 0.52).roundToDouble()
+      ..y = g - 130
+      ..spin = 0.32 + t * 0.4;
+    final decor = _decor.putIfAbsent(
+      key,
+      () => [
+        Decor(DecorKind.lantern, w * 0.06 + 10, g - 40),
+        Decor(DecorKind.lantern, w * 0.84 + 38, g - 118),
+        Decor(DecorKind.skull, w * 0.5, g),
+        Decor(DecorKind.grave, w * 0.2, g),
+        Decor(DecorKind.grave, w * 0.9, g),
+      ],
+    );
+    return SideScene(biome: Biome.ruins, seed: 7, time: t, plats: [...plats, _spin], decor: decor);
   }
 }

@@ -59,16 +59,16 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
   }
 
   static String _biomeName(String b) => switch (b) {
-        'ruins' => 'FALLEN KINGDOM',
-        'depths' => 'HOLLOW DEPTHS',
-        _ => 'SUNSET MEADOW',
-      };
+    'ruins' => 'FALLEN KINGDOM',
+    'depths' => 'HOLLOW DEPTHS',
+    _ => 'SUNSET MEADOW',
+  };
 
   static Color _accent(String b) => switch (b) {
-        'ruins' => const Color(0xFFC08098),
-        'depths' => Ui.violet,
-        _ => const Color(0xFFFFA55C),
-      };
+    'ruins' => const Color(0xFFC08098),
+    'depths' => Ui.violet,
+    _ => const Color(0xFFFFA55C),
+  };
 
   Future<void> _play(_Card c) async {
     GameAudio.play(Sfx.uiTap);
@@ -89,37 +89,55 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
     }
     return Scaffold(
       backgroundColor: Ui.ink,
-      body: Stack(fit: StackFit.expand, children: [
-        const LiveScene(build: MenuScenes.ruins),
-        Container(color: const Color(0x99000000)),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: const Padding(padding: EdgeInsets.only(right: 16), child: PxText('<', 20)),
-                ),
-                const PxText('THE CLIMB', 20, color: Ui.gold),
-              ]),
-              const SizedBox(height: 26),
-              if (cards == null || progress == null)
-                const Expanded(child: Center(child: PxText('...', 14)))
-              else
-                Expanded(
-                  child: ListView(children: [
-                    for (final c in cards) _card(c, progress),
-                  ]),
-                ),
-              if (next != null) ...[
-                const SizedBox(height: 12),
-                PxButton(progress!.best(next.info.id) == null ? 'PLAY' : 'CONTINUE', primary: true, onTap: () => _play(next!)),
-              ],
-            ]),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const LiveScene(build: MenuScenes.ruins),
+          Container(color: const Color(0x99000000)),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 230,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: () => Navigator.of(context).pop(),
+                              child: const Padding(padding: EdgeInsets.only(right: 16), child: PxText('<', 20)),
+                            ),
+                            const PxText('THE CLIMB', 18, color: Ui.gold),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const PxText('FROM SUNSET\nTO DARKNESS.', 8, color: Ui.dim, height: 1.8),
+                        const Spacer(),
+                        if (next != null)
+                          PxButton(
+                            progress!.best(next.info.id) == null ? 'PLAY' : 'CONTINUE',
+                            primary: true,
+                            onTap: () => _play(next!),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: cards == null || progress == null
+                        ? const Center(child: PxText('...', 14))
+                        : ListView(children: [for (final c in cards) _card(c, progress)]),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 
@@ -140,27 +158,38 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
           color: locked ? const Color(0xAA07060F) : const Color(0xBB0B0910),
           border: Border.all(color: locked ? Ui.locked : accent, width: 2),
         ),
-        child: Row(children: [
-          PxText(n, 18, color: locked ? Ui.locked : accent),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              PxText(locked && c.built ? '? ? ?' : c.name.toUpperCase(), 9, color: locked ? Ui.lockedText : Ui.white),
-              const SizedBox(height: 7),
-              PxText(sub, 7, color: locked ? Ui.lockedText : Ui.dim),
-            ]),
-          ),
-          if (!locked)
-            Row(children: [
-              for (var i = 0; i < 3; i++)
-                Container(
-                  margin: const EdgeInsets.only(left: 3),
-                  width: 10,
-                  height: 10,
-                  color: i < (best?.stars ?? 0) ? Ui.gold : Ui.locked,
-                ),
-            ]),
-        ]),
+        child: Row(
+          children: [
+            PxText(n, 18, color: locked ? Ui.locked : accent),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PxText(
+                    locked && c.built ? '? ? ?' : c.name.toUpperCase(),
+                    9,
+                    color: locked ? Ui.lockedText : Ui.white,
+                  ),
+                  const SizedBox(height: 7),
+                  PxText(sub, 7, color: locked ? Ui.lockedText : Ui.dim),
+                ],
+              ),
+            ),
+            if (!locked)
+              Row(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Container(
+                      margin: const EdgeInsets.only(left: 3),
+                      width: 10,
+                      height: 10,
+                      color: i < (best?.stars ?? 0) ? Ui.gold : Ui.locked,
+                    ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
